@@ -59,7 +59,7 @@ def _clean_pages(pages: list[ExtractedPage]) -> list[tuple[int, list[str]]]:
     for _, lines in cleaned:
         filled = [line for line in lines if line]
         edges.update({*filled[:1], *filled[-1:]})
-    repeated = {line for line, count in edges.items() if len(cleaned) >= 3 and count > len(cleaned) / 2}
+    repeated = {line for line, count in edges.items() if count >= 2 and count > len(cleaned) / 2}
     return [
         (number, ["" if line in repeated or _PAGE_NUMBER.match(line) else line for line in lines])
         for number, lines in cleaned

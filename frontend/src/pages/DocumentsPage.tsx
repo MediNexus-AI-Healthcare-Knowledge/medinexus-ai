@@ -201,7 +201,8 @@ export function DocumentsPage() {
                       )}
                       <td>{version.effective_date}</td>
                       <td>{version.review_date ?? "Not set"}</td>
-                      <td className="actions">
+                      <td>
+                        <div className="actions">
                         {manages && requestable && (
                           <button type="button" onClick={() => requestApproval(document, version)}>
                             Request approval
@@ -214,6 +215,7 @@ export function DocumentsPage() {
                         >
                           Download
                         </button>
+                        </div>
                       </td>
                     </tr>
                   );

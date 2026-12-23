@@ -42,7 +42,7 @@ class ExtractiveModel:
     """Development only. Quotes the most relevant sentences and writes nothing itself. This is not an LLM."""
 
     name = "extractive-local (quotes from documents, no language model)"
-    MIN_COVERAGE = 0.5
+    MIN_COVERAGE = 0.6
     MAX_SENTENCES = 3
 
     _RULES: ClassVar = [

@@ -1,0 +1,49 @@
+# Local development
+
+Start the application as described in the [README](../README.md).
+
+| Address | What it is |
+|---|---|
+| <http://localhost:8080> | The application, through the gateway |
+| `http://localhost:8001` to `8006`, path `/docs` | Each service's API, in the order of the table in [MICROSERVICES.md](MICROSERVICES.md) |
+
+## Set up Python and Node
+
+Needed for tests and editor support, not for running the application.
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows. On macOS or Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+
+cd frontend
+npm install
+```
+
+Use Python 3.12 or newer, and Node 22.12 or newer.
+
+## Common tasks
+
+| Task | Command |
+|---|---|
+| Rebuild one service after a change | `docker compose up --build --detach --wait knowledge-service` |
+| Follow one service's log | `docker compose logs --follow agent-orchestration-service` |
+| Frontend with instant reload, on port 5173 | `cd frontend` then `npm run dev` |
+| Check style | `ruff check .` and `ruff format .` |
+| Update the API documentation | `python scripts/make_api_docs.py` |
+| Change a dependency | Edit `requirements.in`, then run `scripts/lock.sh` in Git Bash. Needs uv |
+
+**Database change.** Edit the service's `app/models.py`. With the application running, set `DATABASE_URL` to that
+database and run `alembic revision --autogenerate -m "what changed"` in the service's folder. The local PostgreSQL port
+isn't published, so add `ports: ["127.0.0.1:5432:5432"]` to it while you do this. Review the new file before using it.
+
+## If something goes wrong
+
+| Problem | Likely cause and fix |
+|---|---|
+| `Run python scripts/init_env.py first` | The settings files don't exist. Run that command |
+| `password authentication failed` | The settings were recreated but the database kept its old passwords. `docker compose down --volumes` fixes it and **deletes local data** |
+| `port is already allocated` | Another program uses port 8080 or 8001 to 8006. Stop it, or change the first port number in `docker-compose.yml` |
+| A document stays on "Waiting" | Look at `docker compose logs document-service knowledge-service` |
+| `the index was built with ...` | The embedding model changed. See [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) |
+| A service isn't healthy | Open its `/health/ready` page to see which dependency is unavailable |

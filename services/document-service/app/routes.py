@@ -99,7 +99,13 @@ def get_document(
     return service.get_document(document_id, user)
 
 
-@router.get("/{document_id}/versions/{version_id}/file", tags=["documents"], summary="Download the original file")
+@router.get(
+    "/{document_id}/versions/{version_id}/file",
+    tags=["documents"],
+    summary="Download the original file",
+    response_class=Response,
+    responses={200: {"content": {"application/octet-stream": {}}, "description": "The file"}},
+)
 def download(
     document_id: UUID,
     version_id: UUID,

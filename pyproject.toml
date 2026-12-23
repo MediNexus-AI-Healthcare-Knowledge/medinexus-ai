@@ -16,6 +16,7 @@ known-first-party = ["app", "medinexus_shared"]
 "**/tests/**" = ["S"]
 "tests/**" = ["S"]
 "scripts/**" = ["S"]
+"scripts/make_api_docs.py" = ["S", "E501"]  # Holds long Markdown lines
 "**/migrations/**" = ["RUF012", "E501"]
 # Only fixed column names and placeholders are put in the SQL text. Values are always bound.
 "services/knowledge-service/app/adapters/local_index.py" = ["S608"]

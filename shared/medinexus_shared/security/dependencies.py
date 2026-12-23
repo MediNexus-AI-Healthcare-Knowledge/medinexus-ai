@@ -27,4 +27,5 @@ def require_roles(*roles: Role) -> Callable[..., Principal]:
             raise ApiError(403, "forbidden", "Your role doesn't allow this action.")
         return principal
 
+    dependency.roles = roles  # Read by scripts/make_api_docs.py
     return dependency

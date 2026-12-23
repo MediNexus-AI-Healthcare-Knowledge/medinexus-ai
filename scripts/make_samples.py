@@ -74,7 +74,8 @@ DOCUMENTS = {
             (
                 "2. Required documents",
                 "An imaging request must include the clinical indication, relevant examination findings and the "
-                "results of earlier imaging. For lumbar spine MRI, include evidence of six weeks of conservative treatment.",
+                "results of earlier imaging. For lumbar spine MRI, include evidence of six weeks of "
+                "conservative treatment.",
             ),
             (
                 "3. Decision times",

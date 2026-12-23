@@ -192,8 +192,9 @@ blockquote { margin: 0.6rem 0 0; padding: 0.6rem 0.9rem; background: var(--groun
 table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 th, td { padding: 0.5rem 0.75rem 0.5rem 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
 th { border: 0; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
-td.actions { justify-content: flex-end; padding-right: 0; }
-td.actions button { padding: 0.2rem 0.6rem; font-size: 0.88rem; }
+td .actions { justify-content: flex-end; }
+td:last-child { padding-right: 0; }
+td button { padding: 0.2rem 0.6rem; font-size: 0.88rem; }
 td, th { white-space: nowrap; }
 td small { white-space: normal; }
 .badge { padding: 0.1rem 0.5rem; border-radius: 4px; background: var(--ground); font-size: 0.88rem; font-weight: 600; }

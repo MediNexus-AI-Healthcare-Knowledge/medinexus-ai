@@ -62,4 +62,6 @@ def test_sample_pdf():
     pages = [page(p.extract_text(), i) for i, p in enumerate(reader.pages, 1)]
     chunks = {c.section: c for c in chunk_pages(pages, 1000)}
     assert "within 15 minutes of a positive screen" in chunks["3. Escalation"].text
+    assert chunks["3. Escalation"].page_end == 1
     assert chunks["4. Sample collection"].page_start == 2
+    assert not any("Synthetic sample" in c.text for c in chunks.values())

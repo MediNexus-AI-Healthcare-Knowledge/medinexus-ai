@@ -1,0 +1,70 @@
+# MediNexus AI
+
+A healthcare knowledge assistant. It answers staff questions from approved guidelines, policies and procedures, checks
+every answer against its sources, and shows the citations. It is built from six FastAPI services, LangGraph agents and a
+React frontend, and is designed for Azure.
+
+> For development with synthetic documents only. It is not a medical device, and it must not be used with real patient
+> data.
+
+## What works now
+
+Upload a document, have a second person approve it, ask a question, and get a verified answer with citations. This runs
+entirely on your computer. The Azure integrations are written but have not been run against real Azure resources.
+[docs/ROADMAP.md](docs/ROADMAP.md) lists what is done and what is pending.
+
+## Start it
+
+You need Docker Desktop and Python 3.12 or newer. Run these in the project folder:
+
+```bash
+python scripts/init_env.py
+docker compose up --build --detach --wait
+docker compose run --rm seed
+```
+
+The first command creates local settings with random passwords. The last one loads six sample files. Then open
+<http://localhost:8080>, choose **Doctor / nurse**, and ask:
+
+> When must the rapid response team be called after a positive sepsis screen?
+
+You should get 15 minutes from the current SOP and 20 minutes from an older emergency reference, with one warning that
+the two documents disagree and one that the older document is overdue for review.
+
+To stop it, run `docker compose down`. Your data stays. Add `--volumes` to delete the data too.
+
+## The default answers come from quotes, not from an AI model
+
+Without a language model configured, the assistant quotes the best matching sentences and labels its answers that way. It
+matches words, not meaning. To use a real model, see [docs/ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md).
+
+## Folders
+
+```text
+frontend/         React and TypeScript application
+services/         the six services, each with its own code, tests, migrations, settings and Dockerfile
+shared/           token checks, event and API contracts, logging, application factory
+infrastructure/   local gateway and database setup (Kubernetes, monitoring and Azure follow in Phases 7 and 8)
+samples/          synthetic documents
+scripts/          setup, seeding, tests and documentation
+tests/e2e/        tests of the running application
+docs/             documentation
+```
+
+## Documentation
+
+| Read this | To find out |
+|---|---|
+| [REQUIREMENTS](docs/REQUIREMENTS.md) | Who it is for and what it must do |
+| [ARCHITECTURE](docs/ARCHITECTURE.md) | How the parts fit, and which Azure resources are needed |
+| [MICROSERVICES](docs/MICROSERVICES.md) | What each service owns, and the events between them |
+| [AGENT_DESIGN](docs/AGENT_DESIGN.md) | The seven agents and the verification rules |
+| [RAG_WORKFLOW](docs/RAG_WORKFLOW.md) | How documents are indexed and questions answered |
+| [API_DOCUMENTATION](docs/API_DOCUMENTATION.md) | Every endpoint |
+| [DATABASE_DESIGN](docs/DATABASE_DESIGN.md) | Tables and ownership |
+| [SECURITY](docs/SECURITY.md) | Protections in place, and what is missing |
+| [ENVIRONMENT_SETUP](docs/ENVIRONMENT_SETUP.md) | Settings, Ollama and Azure |
+| [LOCAL_DEVELOPMENT](docs/LOCAL_DEVELOPMENT.md) | Changing and debugging the code |
+| [TESTING](docs/TESTING.md) | Running the tests |
+| [DEPLOYMENT](docs/DEPLOYMENT.md) | The plan for Azure |
+| [ROADMAP](docs/ROADMAP.md) | Progress |

@@ -1,0 +1,47 @@
+# Security
+
+## In place
+
+| Area | Protection |
+|---|---|
+| Sign-in | Every service checks the token's signature, issuer, audience and expiry itself. Only RS256 is accepted |
+| Roles | Each endpoint lists its roles. A user without a MediNexus role gets nothing |
+| Document access | Role, approval and date filters run inside the search query. The user's own token is used for the search |
+| Hidden documents | A document the user can't see returns the same "not found" as one that doesn't exist |
+| Approval | A second person must approve. Neither the requester nor the uploader can approve a version |
+| Uploads | Type is checked from the content, size is limited, names are cleaned, downloads are sent as attachments |
+| Prompt injection | Questions and retrieved passages are screened, and prompts treat both as data |
+| Answers | Unverified answers are withheld. See [AGENT_DESIGN.md](AGENT_DESIGN.md) |
+| Patient decisions | Requests to diagnose, prescribe or dose for a patient are refused before any model is called |
+| Conversations | Private to the user who started them |
+| Service calls | Internal endpoints need a service token and are closed at the gateway |
+| Databases | One login per service, limited to its own schema |
+| Secrets | Settings files are ignored by Git. Local passwords are random |
+| Logs | Emails, phone numbers, record numbers and tokens are masked. Request bodies aren't logged |
+| Errors | Internal details stay in the log. The user gets a reference to quote |
+| Limits | Per address at the gateway, and per user for chat |
+| Containers | Services run as a user without root rights |
+
+## Development mode
+
+Development sign-in has no passwords. The gateway and services therefore listen on `127.0.0.1` only, and a service won't
+start in this mode when `ENVIRONMENT` is `staging` or `production`.
+
+## Not in place yet
+
+| Gap | Planned |
+|---|---|
+| Entra ID sign-in in the frontend. The services are ready to check Entra tokens, but this is untested | Phase 7 |
+| Key Vault. Secrets come from environment files today | Phase 7 |
+| HTTPS. Local traffic is plain HTTP | Phase 8, at API Management and the cluster ingress |
+| Malware scanning of uploads | Phase 8, Microsoft Defender for Storage |
+| Dependency and image scanning | Phase 8, GitHub Actions |
+| Audit records that can't be changed. Today a database administrator could edit them | Phase 7 |
+
+## Known limits
+
+- **Masking is best effort.** It finds common patterns only. It doesn't make text anonymous, and questions are stored as
+  typed in the chat database. The interface asks users not to enter patient details.
+- **The local safety rules are simple.** They catch known phrases. Azure AI Content Safety is required when deployed.
+- **The patient decision check uses patterns.** With a language model, the Orchestrator agent also classifies the
+  request, which catches more wordings.
