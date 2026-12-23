@@ -23,7 +23,7 @@ export function AuditCheck() {
   }
 
   return (
-    <>
+    <div className="audit-check">
       <button type="button" disabled={busy} onClick={check}>
         {busy ? "Checking…" : "Check for changed events"}
       </button>
@@ -40,6 +40,6 @@ export function AuditCheck() {
           for security.
         </Notice>
       )}
-    </>
+    </div>
   );
 }
