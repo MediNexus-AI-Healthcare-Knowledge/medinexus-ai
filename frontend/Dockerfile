@@ -5,7 +5,7 @@ RUN npm ci --no-fund --no-audit
 COPY . .
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.30-alpine-slim
+FROM nginxinc/nginx-unprivileged:1.31-alpine-slim
 # Security updates that are newer than the image. Use 0 where the package servers of Alpine and nginx can't be reached.
 ARG SYSTEM_UPDATES=1
 USER root
