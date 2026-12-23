@@ -1,5 +1,5 @@
 # Build from the repository root: docker build -f services/agent-orchestration-service/Dockerfile .
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /service
