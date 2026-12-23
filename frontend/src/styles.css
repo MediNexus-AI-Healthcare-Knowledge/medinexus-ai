@@ -272,3 +272,6 @@ legend { font-weight: 600; font-size: 0.95rem; }
   .assistant aside li button { width: 11rem; }
   .account-name small { display: none; }
 }
+
+.evaluation-results li { display: block; }
+.evaluation-results p { margin: 0.25rem 0; }

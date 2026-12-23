@@ -52,17 +52,40 @@ services:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/public/health"]
       interval: 5s
       retries: 40
-    depends_on: &langfuse-needs
+    depends_on:
       langfuse-db: { condition: service_healthy }
       langfuse-clickhouse: { condition: service_healthy }
       langfuse-redis: { condition: service_healthy }
-      azurite: { condition: service_started }
+      langfuse-storage: { condition: service_completed_successfully }
 
   langfuse-worker:
     image: langfuse/langfuse-worker:3
     restart: unless-stopped
     environment: *langfuse-environment
-    depends_on: *langfuse-needs
+    # The web container creates the tables. A worker that starts earlier can't load the model prices.
+    depends_on:
+      langfuse: { condition: service_healthy }
+
+  # Creates the storage container, then ends. It uses the image of the document service for its Azure library.
+  langfuse-storage:
+    build: { context: ., dockerfile: services/document-service/Dockerfile }
+    env_file: services/document-service/.env
+    healthcheck: { disable: true }
+    restart: on-failure
+    command:
+      - python
+      - -c
+      - |
+        import os
+        from azure.core.exceptions import ResourceExistsError
+        from azure.storage.blob import BlobServiceClient
+        client = BlobServiceClient.from_connection_string(os.environ["STORAGE_CONNECTION_STRING"], api_version="2025-01-05")
+        try:
+            client.create_container("langfuse")
+        except ResourceExistsError:
+            pass
+    depends_on:
+      azurite: { condition: service_started }
 
   langfuse-db:
     image: postgres:17-alpine

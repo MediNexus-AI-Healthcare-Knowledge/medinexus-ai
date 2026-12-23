@@ -14,11 +14,17 @@ export class ApiError extends Error {
 }
 
 // sessionStorage ends with the browser tab, which suits shared hospital computers.
-export const token = {
+export const devToken = {
   get: () => sessionStorage.getItem(TOKEN_KEY),
   set: (value: string) => sessionStorage.setItem(TOKEN_KEY, value),
   clear: () => sessionStorage.removeItem(TOKEN_KEY),
 };
+
+// With Entra ID, the token comes from MSAL, which also renews it.
+let tokenSource: () => string | null | Promise<string | null> = devToken.get;
+export function setTokenSource(source: typeof tokenSource) {
+  tokenSource = source;
+}
 
 let onSignedOut = () => {};
 export function setSignedOutHandler(handler: () => void) {
@@ -27,7 +33,8 @@ export function setSignedOutHandler(handler: () => void) {
 
 async function send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   const headers: Record<string, string> = {};
-  const current = token.get();
+  // The page needs these before it knows who the user is.
+  const current = path.startsWith("/auth/") ? null : await tokenSource();
   if (current) headers.Authorization = `Bearer ${current}`;
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
@@ -45,7 +52,7 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
     throw new ApiError("The server can't be reached. Check your connection and try again.", 0);
   }
   if (!response.ok) {
-    if (response.status === 401 && current) onSignedOut();
+    if (response.status === 401 && !path.startsWith("/auth/")) onSignedOut();
     const details = await response.json().catch(() => null);
     const error = details?.error;
     const fields: { field: string; problem: string }[] = Array.isArray(error?.details) ? error.details : [];

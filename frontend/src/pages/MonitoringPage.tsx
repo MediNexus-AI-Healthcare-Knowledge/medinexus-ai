@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ActivitySummary } from "../api/types";
 import { Bars } from "../components/Bars";
 import { DailyChart } from "../components/DailyChart";
+import { Evaluations } from "../components/Evaluations";
 import { ErrorNotice } from "../components/Notice";
 import { Tile } from "../components/Tile";
 import { duration, number, percent, words } from "../format";
@@ -95,13 +96,7 @@ export function MonitoringPage() {
       )}
 
       <ServiceHealth />
-      <section className="panel" aria-labelledby="evaluation-title">
-        <h2 id="evaluation-title">Answer quality scores</h2>
-        <p>
-          There are no scores yet. Automatic evaluation with RAGAS is added in Phase 7. Until then, use the ratings and
-          the knowledge gaps.
-        </p>
-      </section>
+      <Evaluations />
     </main>
   );
 }

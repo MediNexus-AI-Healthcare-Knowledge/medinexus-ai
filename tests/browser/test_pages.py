@@ -147,7 +147,10 @@ def test_question_is_found_in_history_and_becomes_a_gap(sign_in):
         expect(gap).to_be_visible()
         page.get_by_label("Event").select_option("knowledge.gap")
         expect(page.get_by_role("cell", name="Knowledge gap", exact=True).first).to_be_visible()
+        page.get_by_role("button", name="Check for changed events").click()
+        expect(page.get_by_text("events are unchanged")).to_be_visible()
 
         navigation(page).get_by_role("link", name="Monitoring").click()
         expect(page.get_by_text("Ready", exact=True)).to_have_count(6)
         expect(page.get_by_text("Not enough evidence")).to_be_visible()
+        expect(page.get_by_role("heading", name="Answer quality scores")).to_be_visible()

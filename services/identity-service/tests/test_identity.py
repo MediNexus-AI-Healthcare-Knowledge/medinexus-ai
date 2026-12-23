@@ -65,7 +65,13 @@ def test_private_key_is_not_published(client):
 
 
 def test_development_endpoints_are_off_with_entra():
-    settings = Settings(_env_file=None, auth_mode="entra", entra_tenant_id="tenant", entra_client_id="client")
+    entra = {"entra_tenant_id": "tenant", "entra_client_id": "client", "entra_api_scope": "api://client/access_as_user"}
+    settings = Settings(_env_file=None, auth_mode="entra", **entra)
     with TestClient(create_app(settings)) as client:
         assert client.post("/api/v1/auth/dev-login", json={"username": "nurse"}).status_code == 404
         assert client.get("/api/v1/auth/config").json()["mode"] == "entra"
+
+
+def test_incomplete_entra_settings_stop_the_service():
+    with pytest.raises(ValueError, match="ENTRA_API_SCOPE"):
+        Settings(_env_file=None, auth_mode="entra", entra_tenant_id="tenant", entra_client_id="client")

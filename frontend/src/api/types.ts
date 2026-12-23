@@ -30,10 +30,9 @@ export interface UserProfile {
   last_seen_at: string;
 }
 
-export interface AuthConfig {
-  mode: "dev" | "entra";
-  dev_users: { username: string; display_name: string; role: Role; description: string }[];
-}
+export type AuthConfig =
+  | { mode: "dev"; dev_users: { username: string; display_name: string; role: Role; description: string }[] }
+  | { mode: "entra"; tenant_id: string; client_id: string; api_scope: string };
 
 export interface Citation {
   number: number;
@@ -185,4 +184,34 @@ export interface ActivitySummary {
   p95_latency_ms: number | null;
   events: Record<string, number>;
   open_knowledge_gaps: number;
+}
+
+export interface ChainCheck {
+  intact: boolean;
+  checked: number;
+  broken_at: number | null;
+  last_hash: string;
+}
+
+export interface EvaluationRun {
+  id: string;
+  dataset: string;
+  answered_by: string;
+  judge: string | null;
+  sample_count: number;
+  status: "running" | "completed" | "failed";
+  error: string | null;
+  averages: Record<string, number>;
+  created_at: string;
+}
+
+export interface EvaluationRunDetail extends EvaluationRun {
+  results: {
+    position: number;
+    question: string;
+    answer: string;
+    outcome: string;
+    expected_outcome: string;
+    scores: Record<string, number | null>;
+  }[];
 }

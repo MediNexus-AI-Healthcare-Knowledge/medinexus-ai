@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { type AuditEvent, ROLE_NAMES, type UserProfile } from "../api/types";
+import { AuditCheck } from "../components/AuditCheck";
 import { KnowledgeGaps } from "../components/KnowledgeGaps";
 import { ErrorNotice } from "../components/Notice";
 import { dateTime, words } from "../format";
@@ -60,6 +61,7 @@ export function AdminPage() {
 
       <section className="panel" aria-labelledby="audit-title">
         <h2 id="audit-title">Audit trail</h2>
+        <AuditCheck />
         <div className="actions">
           <label className="inline">
             Event
