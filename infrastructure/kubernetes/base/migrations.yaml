@@ -1,0 +1,9 @@
+- op: add
+  path: /spec/template/spec/initContainers/0/securityContext
+  value:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: { drop: [ALL] }
+- op: add
+  path: /spec/template/spec/initContainers/0/volumeMounts
+  value: [{ name: tmp, mountPath: /tmp }]

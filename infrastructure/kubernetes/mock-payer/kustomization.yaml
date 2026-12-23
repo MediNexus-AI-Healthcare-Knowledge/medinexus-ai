@@ -1,0 +1,4 @@
+# A pretend insurance company for local use and staging. It refuses to start in production.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources: [mock-payer.yaml]

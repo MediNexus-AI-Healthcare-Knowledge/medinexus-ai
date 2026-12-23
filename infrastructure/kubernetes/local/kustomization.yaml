@@ -1,0 +1,32 @@
+# A cluster on your computer. scripts/local_cluster.py creates it, with the settings from the services' .env files.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: medinexus
+resources: [../base, data.yaml]
+components: [../mock-payer]
+patches:
+  - path: single-copy.yaml
+    target: { kind: Deployment, labelSelector: "medinexus/kind in (service, web)" }
+  # These two keep files: the development signing key and the local search index. So there can only be one copy.
+  - path: files.yaml
+    target: { kind: Deployment, name: (identity|knowledge)-service }
+  - target: { kind: HorizontalPodAutoscaler }
+    patch: |
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata: { name: all }
+  - target: { kind: PodDisruptionBudget }
+    patch: |
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata: { name: all }
+  # The stand-ins for the databases need root rights when they start.
+  - target: { kind: Namespace }
+    patch: |
+      - { op: replace, path: /metadata/labels/pod-security.kubernetes.io~1enforce, value: baseline }
+  - target: { kind: Service, name: gateway }
+    patch: |
+      - { op: add, path: /spec/type, value: NodePort }
+      - { op: add, path: /spec/ports/0/nodePort, value: 30080 }

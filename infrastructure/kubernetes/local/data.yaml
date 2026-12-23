@@ -1,0 +1,88 @@
+# Stand-ins for the Azure databases, storage and events. Their data is gone when the cluster is deleted.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: { app.kubernetes.io/name: postgres }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: postgres } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: postgres, medinexus/kind: data } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env: [{ name: POSTGRES_DB, value: medinexus }]
+          envFrom: [{ secretRef: { name: postgres } }]
+          volumeMounts: [{ name: init, mountPath: /docker-entrypoint-initdb.d }]
+          readinessProbe: { exec: { command: [pg_isready, -h, localhost, -U, postgres, -d, medinexus] }, periodSeconds: 3 }
+      volumes: [{ name: init, configMap: { name: postgres-init } }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector: { app.kubernetes.io/name: redis }
+  ports: [{ port: 6379 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: redis } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: redis, medinexus/kind: data } }
+    spec:
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          readinessProbe: { tcpSocket: { port: 6379 }, periodSeconds: 3 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: azurite
+spec:
+  selector: { app.kubernetes.io/name: azurite }
+  ports: [{ port: 10000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: azurite
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: azurite } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: azurite, medinexus/kind: data } }
+    spec:
+      containers:
+        - name: azurite
+          image: mcr.microsoft.com/azure-storage/azurite:3.35.0
+          command: [azurite-blob, --blobHost, 0.0.0.0, --location, /data, --skipApiVersionCheck]
+          readinessProbe: { tcpSocket: { port: 10000 }, periodSeconds: 3 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: data
+spec:
+  podSelector: { matchLabels: { medinexus/kind: data } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { medinexus/kind: service } } }] }]
+---
+# Without Entra ID, the services get their tokens from the identity service.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: development-sign-in
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: identity-service } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { medinexus/kind: service } } }] }]

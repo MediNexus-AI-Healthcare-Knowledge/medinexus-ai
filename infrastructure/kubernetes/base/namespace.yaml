@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: medinexus
+  labels:
+    # Kubernetes refuses containers with root rights or other special access in this namespace.
+    pod-security.kubernetes.io/enforce: restricted

@@ -1,0 +1,6 @@
+# Lets Kubernetes use the same gateway settings as Docker Compose.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+configMapGenerator:
+  - name: gateway
+    files: [default.conf.template=gateway.conf.template]

@@ -41,7 +41,7 @@ PORTS = {
     "workflow-service": 8005,
     "audit-evaluation-service": 8006,
 }
-# The same routes as infrastructure/docker/gateway.conf.
+# The same routes as infrastructure/gateway/gateway.conf.template.
 ROUTES = {
     "auth": "identity-service",
     "users": "identity-service",

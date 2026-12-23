@@ -1,0 +1,69 @@
+# Who may open a connection to whom inside the cluster. Everything else is refused.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: refuse-by-default
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: gateway } }
+  ingress:
+    - ports: [{ port: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: from-gateway
+spec:
+  podSelector:
+    matchExpressions: [{ key: medinexus/kind, operator: In, values: [service, web] }]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: gateway } } }]
+      ports: [{ port: http }]
+---
+# Prometheus reads /metrics. It is expected in a namespace called "monitoring".
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: from-monitoring
+spec:
+  podSelector: { matchLabels: { medinexus/kind: service } }
+  ingress:
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } } }]
+      ports: [{ port: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: knowledge-service-callers
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: knowledge-service } }
+  ingress:
+    - from: [{ podSelector: { matchExpressions: [{ key: app.kubernetes.io/name, operator: In, values: [agent-orchestration-service] }] } }]
+      ports: [{ port: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: document-service-callers
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: document-service } }
+  ingress:
+    - from: [{ podSelector: { matchExpressions: [{ key: app.kubernetes.io/name, operator: In, values: [agent-orchestration-service, knowledge-service] }] } }]
+      ports: [{ port: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: workflow-service-callers
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: workflow-service } }
+  ingress:
+    - from: [{ podSelector: { matchExpressions: [{ key: app.kubernetes.io/name, operator: In, values: [agent-orchestration-service] }] } }]
+      ports: [{ port: http }]

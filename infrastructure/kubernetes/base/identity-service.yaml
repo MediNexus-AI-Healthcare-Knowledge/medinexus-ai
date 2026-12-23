@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: identity-service
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-service
+spec:
+  selector: { app.kubernetes.io/name: identity-service }
+  ports: [{ name: http, port: 8001, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-service
+  labels: { medinexus/kind: service }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app.kubernetes.io/name: identity-service }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: identity-service, medinexus/kind: service }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8001", prometheus.io/path: /metrics }
+    spec:
+      serviceAccountName: identity-service
+      initContainers:
+        - name: migrate
+          image: identity-service
+          command: ["alembic", "upgrade", "head"]
+          envFrom:
+            - configMapRef: { name: common }
+            - configMapRef: { name: identity-service, optional: true }
+            - secretRef: { name: identity-service, optional: true }
+      containers:
+        - name: service
+          image: identity-service
+          ports: [{ name: http, containerPort: 8001 }]
+          envFrom:
+            - configMapRef: { name: common }
+            - configMapRef: { name: identity-service, optional: true }
+            - secretRef: { name: identity-service, optional: true }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }

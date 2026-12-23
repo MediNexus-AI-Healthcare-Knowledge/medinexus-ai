@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: knowledge-service
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: knowledge-service
+spec:
+  selector: { app.kubernetes.io/name: knowledge-service }
+  ports: [{ name: http, port: 8003, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: knowledge-service
+  labels: { medinexus/kind: service }
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: knowledge-service }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: knowledge-service, medinexus/kind: service }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8003", prometheus.io/path: /metrics }
+    spec:
+      serviceAccountName: knowledge-service
+      containers:
+        - name: service
+          image: knowledge-service
+          ports: [{ name: http, containerPort: 8003 }]
+          envFrom:
+            - configMapRef: { name: common }
+            - configMapRef: { name: knowledge-service, optional: true }
+            - secretRef: { name: knowledge-service, optional: true }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: knowledge-service
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: knowledge-service }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }

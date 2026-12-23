@@ -1,0 +1,64 @@
+# Keeps one copy of everything running while a node is updated.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: identity-service
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: identity-service } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: agent-orchestration-service
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: agent-orchestration-service } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: knowledge-service
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: knowledge-service } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: document-service
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: document-service } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: workflow-service
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: workflow-service } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: audit-evaluation-service
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: audit-evaluation-service } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: frontend
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: frontend } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gateway
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: gateway } }

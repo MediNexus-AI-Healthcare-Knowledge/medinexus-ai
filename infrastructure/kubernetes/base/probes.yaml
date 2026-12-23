@@ -1,0 +1,14 @@
+# Liveness doesn't look at the database, because an outage there must not restart every service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: all
+spec:
+  template:
+    spec:
+      containers:
+        - name: service
+          startupProbe: { httpGet: { path: /health, port: http }, periodSeconds: 3, failureThreshold: 40 }
+          livenessProbe: { httpGet: { path: /health, port: http }, periodSeconds: 20, timeoutSeconds: 5 }
+          readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 10, timeoutSeconds: 5 }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]

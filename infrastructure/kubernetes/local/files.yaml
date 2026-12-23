@@ -1,0 +1,9 @@
+- op: add
+  path: /spec/strategy
+  value: { type: Recreate }
+- op: add
+  path: /spec/template/spec/volumes/-
+  value: { name: data, emptyDir: {} }
+- op: add
+  path: /spec/template/spec/containers/0/volumeMounts/-
+  value: { name: data, mountPath: /service/data }

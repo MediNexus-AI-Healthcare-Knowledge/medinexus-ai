@@ -1,7 +1,7 @@
 """Alembic environment shared by every service that owns a PostgreSQL schema."""
 
 from alembic import context
-from sqlalchemy import MetaData, create_engine, pool
+from sqlalchemy import MetaData, create_engine, pool, text
 
 from .database import UtcDateTime
 
@@ -28,4 +28,6 @@ def run(metadata: MetaData, schema: str, url: str) -> None:
     with engine.connect() as connection:
         context.configure(connection=connection, **options)
         with context.begin_transaction():
+            # In Kubernetes several copies of a service start together. The others wait here, and then find nothing to do.
+            connection.execute(text("select pg_advisory_xact_lock(hashtext(:schema))"), {"schema": schema})
             context.run_migrations()

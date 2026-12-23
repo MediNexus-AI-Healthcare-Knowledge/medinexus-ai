@@ -1,0 +1,34 @@
+# What every environment shares. See docs/DEPLOYMENT.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: medinexus
+resources:
+  - namespace.yaml
+  - ../../gateway
+  - identity-service.yaml
+  - agent-orchestration-service.yaml
+  - knowledge-service.yaml
+  - document-service.yaml
+  - workflow-service.yaml
+  - audit-evaluation-service.yaml
+  - web.yaml
+  - network-policies.yaml
+  - disruption-budgets.yaml
+labels:
+  - pairs: { app.kubernetes.io/part-of: medinexus }
+patches:
+  - path: hardening.yaml
+    target: { kind: Deployment }
+  - path: probes.yaml
+    target: { kind: Deployment, labelSelector: medinexus/kind=service }
+  - path: containers.yaml
+    target: { kind: Deployment }
+  - path: migrations.yaml
+    target: { kind: Deployment, name: (identity|agent-orchestration|document|workflow|audit-evaluation)-service }
+configMapGenerator:
+  - name: common
+    literals:
+      - IDENTITY_SERVICE_URL=http://identity-service:8001
+      - KNOWLEDGE_SERVICE_URL=http://knowledge-service:8003
+      - DOCUMENT_SERVICE_URL=http://document-service:8004
+      - WORKFLOW_SERVICE_URL=http://workflow-service:8005
