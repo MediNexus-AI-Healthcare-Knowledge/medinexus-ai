@@ -7,6 +7,7 @@ It replaces three parts of the approved setup, on this computer only: SQLite fil
 in-memory Redis, and a small proxy instead of Nginx. Docker Compose stays the reference for local development.
 """
 
+import hashlib
 import os
 import secrets
 import shutil
@@ -14,6 +15,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 import httpx
@@ -130,15 +132,40 @@ async def gateway(request: Request) -> Response:
     return StreamingResponse(reply.aiter_raw(), reply.status_code, kept, background=BackgroundTask(reply.aclose))
 
 
+def fingerprint(files: Iterable[Path]) -> str:
+    digest = hashlib.sha256()
+    for file in sorted(files):
+        digest.update(file.relative_to(ROOT).as_posix().encode() + file.read_bytes())
+    return digest.hexdigest()
+
+
+def set_aside_old_data() -> None:
+    """The tables are created from the models, not by migrations, so data from other models can't be used."""
+    marker = DATA / "models.sha256"
+    current = fingerprint(ROOT.glob("services/*/app/models.py"))
+    if DATA.exists() and (not marker.exists() or marker.read_text(encoding="utf-8") != current):
+        kept = DATA.with_name(f"local-{time.strftime('%Y%m%d-%H%M%S')}")
+        DATA.rename(kept)
+        print(f"The database structure changed. Starting empty. The earlier data is in {kept}")
+        print("Load the samples again with: python scripts/seed.py")
+    DATA.mkdir(parents=True, exist_ok=True)
+    marker.write_text(current, encoding="utf-8")
+
+
 def build_frontend() -> None:
-    if (DIST / "index.html").exists():
+    folder = ROOT / "frontend"
+    sources = [file for file in (folder / "src").rglob("*") if file.is_file()]
+    current = fingerprint([*sources, folder / "index.html", folder / "package-lock.json"])
+    marker = DIST / "source.sha256"
+    if marker.exists() and marker.read_text(encoding="utf-8") == current:
         return
     npm = shutil.which("npm")
     if npm is None:
         raise SystemExit("The frontend isn't built, and Node isn't installed. Install Node 22.12 or newer.")
-    print("Building the frontend. This happens once.")
+    print("Building the frontend. This happens only when it changed.")
     for arguments in (["ci", "--no-fund", "--no-audit"], ["run", "build"]):
-        subprocess.run([npm, *arguments], cwd=ROOT / "frontend", check=True)
+        subprocess.run([npm, *arguments], cwd=folder, check=True)
+    marker.write_text(current, encoding="utf-8")
 
 
 def wait_until_ready(processes: dict[str, subprocess.Popen]) -> None:
@@ -158,6 +185,7 @@ def wait_until_ready(processes: dict[str, subprocess.Popen]) -> None:
 
 def main() -> None:
     build_frontend()
+    set_aside_old_data()
     redis = TcpFakeServer(("127.0.0.1", REDIS_PORT))
     threading.Thread(target=redis.serve_forever, daemon=True).start()
     secret = secrets.token_urlsafe(24)

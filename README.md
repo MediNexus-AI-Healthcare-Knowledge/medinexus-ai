@@ -9,8 +9,12 @@ React frontend, and is designed for Azure.
 
 ## What works now
 
-Upload a document, have a second person approve it, ask a question, and get a verified answer with citations. This runs
-entirely on your computer. The Azure integrations are written but have not been run against real Azure resources.
+- Upload a document, have a second person approve it, ask a question, and get a verified answer with citations.
+- Start a claim or a prior authorization request in the chat, submit it to a pretend payer, and see the decision.
+- Find a document and its status, or search PubMed for research.
+
+This runs entirely on your computer, with or without Docker. The Azure integrations are written but have not been run
+against real Azure resources, and the PubMed search has been tested only against a stand-in.
 [docs/ROADMAP.md](docs/ROADMAP.md) lists what is done and what is pending.
 
 ## Start it
@@ -30,6 +34,13 @@ The first command creates local settings with random passwords. The last one loa
 
 You should get 15 minutes from the current SOP and 20 minutes from an older emergency reference, with one warning that
 the two documents disagree and one that the older document is overdue for review.
+
+To try a prior authorization, sign out, choose **Authorization coordinator**, and write:
+
+> Start a prior authorization for member TEST-1234, code 72148, for a lumbar spine MRI, because back pain continues after
+> six weeks of conservative treatment
+
+The assistant creates a draft and shows what the policy asks for. Nothing is sent until you press the submit button.
 
 ### Without Docker
 
@@ -52,6 +63,13 @@ python scripts/seed.py
 
 This uses SQLite files and an in-memory Redis in place of the real servers. The services are the same. It passes the same
 end-to-end tests, on Linux. It has not been tried on Windows yet.
+
+### Update from an earlier version
+
+Extract the new version over the old one, so that your settings are kept. With Docker, run `python scripts/init_env.py` again, which adds
+the new settings and keeps your passwords, then `docker compose up --build --detach --wait`. Without Docker, run
+`pip install -r requirements-dev.txt` and `python scripts/run_local.py` again. If the database structure changed, it sets
+your earlier data aside in the `data` folder and starts empty.
 
 ### Stop it
 

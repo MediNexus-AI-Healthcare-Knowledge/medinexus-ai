@@ -44,9 +44,6 @@ These contracts are agreed for later phases. They aren't built yet.
 
 | Phase | Service | Endpoint | Purpose |
 |---|---|---|---|
-| 5 | Workflow | `POST /claims`, `GET /claims/{id}` | Start and track a claim |
-| 5 | Workflow | `POST /authorizations`, `GET /authorizations/{id}` | Start and track a prior authorization request |
-| 5 | Workflow | `POST /claims/{id}/submit`, `POST /authorizations/{id}/submit` | Send it to the mock payer after a person confirms |
 | 7 | Audit & Evaluation | `POST /evaluations`, `GET /evaluations/{id}` | Run RAGAS on the evaluation dataset |
 
 ## Streaming
@@ -251,16 +248,17 @@ Rate an answer.
 
 **Schemas**
 
+- **Action:** `type` (`submit_claim`, `submit_authorization`), `case_id` (uuid), `number` (string), `label` (string)
 - **ChatRequest:** `question` (string), `conversation_id` (uuid, optional)
 - **ChatResponse:** `conversation_id` (uuid), `message` (MessageOut)
-- **Citation:** `number` (integer), `document_id` (string), `version_id` (string), `version_number` (integer), `title` (string), `category` (string), `section` (string), `page_start` (integer), `page_end` (integer), `effective_date` (date), `review_overdue` (boolean), `excerpt` (string)
+- **Citation:** `number` (integer), `document_id` (string), `version_id` (string), `version_number` (integer), `title` (string), `category` (string), `section` (string), `page_start` (integer), `page_end` (integer), `effective_date` (date), `review_overdue` (boolean), `excerpt` (string), `source_type` (`document`, `research`, optional), `url` (string, optional), `publication` (string, optional)
 - **ConversationDetail:** `id` (uuid), `title` (string), `updated_at` (date-time), `messages` (list of MessageOut)
 - **ConversationOut:** `id` (uuid), `title` (string), `updated_at` (date-time)
 - **FeedbackRequest:** `rating` (`up`, `down`), `comment` (string, optional)
-- **MessageOut:** `id` (uuid), `role` (`user`, `assistant`), `content` (string), `created_at` (date-time), `intent` (Intent, optional), `outcome` (Outcome, optional), `generated_by` (string, optional), `citations` (list of Citation, optional), `notices` (list of string, optional), `trace` (list of TraceStep, optional)
+- **MessageOut:** `id` (uuid), `role` (`user`, `assistant`), `content` (string), `created_at` (date-time), `intent` (Intent, optional), `outcome` (Outcome, optional), `generated_by` (string, optional), `citations` (list of Citation, optional), `notices` (list of string, optional), `actions` (list of Action, optional), `trace` (list of TraceStep, optional)
 - **TraceStep:** `agent` (string), `action` (string), `duration_ms` (integer), `details` (object, optional)
 - **Intent:** `knowledge`, `document`, `research`, `claims`, `authorization`, `clinical_decision`
-- **Outcome:** `answered`, `insufficient_evidence`, `needs_professional`, `not_available`, `blocked`
+- **Outcome:** `answered`, `insufficient_evidence`, `needs_professional`, `not_available`, `completed`, `needs_information`, `not_found`, `not_permitted`, `update`, `blocked`
 
 ## workflow-service (port 8005)
 
@@ -290,11 +288,117 @@ A person makes every decision, and nobody can decide their own request.
 - **Request (JSON):** `decision` (`approved`, `rejected`), `comment` (string, optional)
 - **Response 200:** ApprovalOut
 
+### POST /api/v1/claims
+
+Start a claim as a draft.
+
+- **Access:** claims_staff, reviewer_admin
+- **Request (JSON):** `member_reference` (string), `service_code` (string), `description` (string), `conversation_id` (uuid, optional), `amount` (number or string), `date_of_service` (date), `authorization_number` (string, optional)
+- **Response 201:** ClaimOut
+
+### GET /api/v1/claims
+
+List each claim, newest first.
+
+The history is left out here. Read one case to get it.
+
+- **Access:** claims_staff, reviewer_admin
+- **Query:** `status` (CaseStatus), `number` (string), `limit` (integer)
+- **Response 200:** list of ClaimOut
+
+### GET /api/v1/claims/{case_id}
+
+One claim with its history.
+
+- **Access:** claims_staff, reviewer_admin
+- **Response 200:** ClaimOut
+
+### PATCH /api/v1/claims/{case_id}
+
+Add information before submitting.
+
+- **Access:** claims_staff, reviewer_admin
+- **Request (JSON):** `authorization_number` (string)
+- **Response 200:** ClaimOut
+
+### POST /api/v1/claims/{case_id}/submit
+
+Send to the payer.
+
+Call this only when a person has confirmed it.
+
+- **Access:** claims_staff, reviewer_admin
+- **Response 200:** ClaimOut
+
+### POST /api/v1/claims/{case_id}/refresh
+
+Ask the payer for the current status.
+
+- **Access:** claims_staff, reviewer_admin
+- **Response 200:** ClaimOut
+
+### POST /api/v1/authorizations
+
+Start a prior authorization request as a draft.
+
+- **Access:** auth_coordinator, reviewer_admin
+- **Request (JSON):** `member_reference` (string), `service_code` (string), `description` (string), `conversation_id` (uuid, optional), `urgent` (boolean, optional), `supporting_information` (string, optional)
+- **Response 201:** AuthorizationOut
+
+### GET /api/v1/authorizations
+
+List each prior authorization request, newest first.
+
+The history is left out here. Read one case to get it.
+
+- **Access:** auth_coordinator, reviewer_admin
+- **Query:** `status` (CaseStatus), `number` (string), `limit` (integer)
+- **Response 200:** list of AuthorizationOut
+
+### GET /api/v1/authorizations/{case_id}
+
+One prior authorization request with its history.
+
+- **Access:** auth_coordinator, reviewer_admin
+- **Response 200:** AuthorizationOut
+
+### PATCH /api/v1/authorizations/{case_id}
+
+Add information before submitting.
+
+- **Access:** auth_coordinator, reviewer_admin
+- **Request (JSON):** `supporting_information` (string)
+- **Response 200:** AuthorizationOut
+
+### POST /api/v1/authorizations/{case_id}/submit
+
+Send to the payer.
+
+Call this only when a person has confirmed it.
+
+- **Access:** auth_coordinator, reviewer_admin
+- **Response 200:** AuthorizationOut
+
+### POST /api/v1/authorizations/{case_id}/refresh
+
+Ask the payer for the current status.
+
+- **Access:** auth_coordinator, reviewer_admin
+- **Response 200:** AuthorizationOut
+
 **Schemas**
 
 - **ApprovalDecision:** `decision` (`approved`, `rejected`), `comment` (string, optional)
 - **ApprovalOut:** `id` (uuid), `subject_type` (string), `subject_id` (string), `title` (string), `status` (`pending`, `approved`, `rejected`), `requested_by` (string), `requested_by_name` (string), `requested_at` (date-time), `decided_by_name` (string), `decided_at` (date-time), `comment` (string)
 - **ApprovalRequest:** `subject_type` (`document_version`), `subject_id` (uuid), `title` (string)
+- **AuthorizationInput:** `member_reference` (string), `service_code` (string), `description` (string), `conversation_id` (uuid, optional), `urgent` (boolean, optional), `supporting_information` (string, optional)
+- **AuthorizationOut:** `id` (uuid), `number` (string), `status` (CaseStatus), `status_reason` (string), `member_reference` (string), `service_code` (string), `description` (string), `payer_reference` (string), `created_by_name` (string), `created_at` (date-time), `updated_at` (date-time), `history` (list of CaseEventOut, optional), `urgent` (boolean), `supporting_information` (string)
+- **AuthorizationUpdate:** `supporting_information` (string)
+- **CaseEventOut:** `status` (CaseStatus), `note` (string), `actor` (string), `created_at` (date-time)
+- **ClaimInput:** `member_reference` (string), `service_code` (string), `description` (string), `conversation_id` (uuid, optional), `amount` (number or string), `date_of_service` (date), `authorization_number` (string, optional)
+- **ClaimOut:** `id` (uuid), `number` (string), `status` (CaseStatus), `status_reason` (string), `member_reference` (string), `service_code` (string), `description` (string), `payer_reference` (string), `created_by_name` (string), `created_at` (date-time), `updated_at` (date-time), `history` (list of CaseEventOut, optional), `amount` (string), `date_of_service` (date), `authorization_number` (string)
+- **ClaimUpdate:** `authorization_number` (string)
+- **CaseStatus:** `draft`, `submitting`, `pending`, `needs_information`, `approved`, `denied`
 
 ## audit-evaluation-service (port 8006)
 

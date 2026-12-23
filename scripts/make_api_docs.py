@@ -62,9 +62,6 @@ These contracts are agreed for later phases. They aren't built yet.
 
 | Phase | Service | Endpoint | Purpose |
 |---|---|---|---|
-| 5 | Workflow | `POST /claims`, `GET /claims/{id}` | Start and track a claim |
-| 5 | Workflow | `POST /authorizations`, `GET /authorizations/{id}` | Start and track a prior authorization request |
-| 5 | Workflow | `POST /claims/{id}/submit`, `POST /authorizations/{id}/submit` | Send it to the mock payer after a person confirms |
 | 7 | Audit & Evaluation | `POST /evaluations`, `GET /evaluations/{id}` | Run RAGAS on the evaluation dataset |
 
 ## Streaming

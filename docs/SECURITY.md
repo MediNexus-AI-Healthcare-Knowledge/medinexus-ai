@@ -13,6 +13,9 @@
 | Prompt injection | Questions and retrieved passages are screened, and prompts treat both as data |
 | Answers | Unverified answers are withheld. See [AGENT_DESIGN.md](AGENT_DESIGN.md) |
 | Patient decisions | Requests to diagnose, prescribe or dose for a patient are refused before any model is called |
+| Payer submissions | Only a signed-in person with the right role can submit a case. Agents can create drafts and nothing more |
+| Member references | Only synthetic ones, `TEST-` and digits, are accepted |
+| PubMed | Receives topic words only. Names, identifiers and numbers are removed first |
 | Conversations | Private to the user who started them |
 | Service calls | Internal endpoints need a service token and are closed at the gateway |
 | Databases | One login per service, limited to its own schema |

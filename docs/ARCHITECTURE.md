@@ -63,9 +63,9 @@ The diagram and the written instructions differ slightly on document processing.
    Knowledge confirms.
 2. **A REST call from Knowledge to Document.** The diagram has no arrow for it. Knowledge needs the extracted text, and
    it can't read another service's storage, so it calls Document's API. The alternative was to put the full text in the
-   event, which can exceed the Service Bus message size limit.
+   event, which can exceed the Service Bus message size limit. **Approved by the project owner on 2026-12-23.**
 
-Neither adds a service or a database connection. Both are easy to change.
+Neither adds a service or a database connection.
 
 ## Azure services and local adapters
 

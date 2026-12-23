@@ -7,38 +7,57 @@ flowchart TD
   S([Question]) --> G[Input screening]
   G -->|blocked| F[Finalize]
   G --> O{Orchestrator}
-  O -->|knowledge| K[Knowledge agent<br/>retrieve and draft]
   O -->|clinical decision| F
-  O -->|agent not enabled yet| F
-  K -->|no evidence| F
-  K --> V{Verification agent}
-  V -->|supported| F
-  V -->|unsupported, first time| K
-  V -->|unsupported again| F
-  F --> E([Answer, citations, trace])
-  O -.->|Phase 5| D[Document agent]
-  O -.->|Phase 5| R[Research agent]
-  O -.->|Phase 5| C[Claims agent]
-  O -.->|Phase 5| A[Authorization agent]
+  O --> K[Knowledge agent]
+  O --> R[Research agent]
+  O --> D[Document agent]
+  O --> C[Claims agent]
+  O --> A[Authorization agent]
+  C & A -->|draft created| K
+  C & A -->|status, or details missing| F
+  D --> F
+  K & R -->|no evidence| F
+  K & R --> V{Verification agent}
+  V -->|unsupported, first time| K & R
+  V -->|supported, or unsupported again| F
+  F --> E([Answer, citations, buttons, trace])
 ```
 
-| Agent | Role | Tools | Status |
-|---|---|---|---|
-| Orchestrator | Classifies the request, rewrites follow-ups, picks the next agent | LLM | Milestone 1 |
-| Knowledge | Retrieves passages and drafts a cited answer | Knowledge `/search`, LLM | Milestone 1 |
-| Verification | Checks every statement against its cited passage, finds conflicts | LLM, deterministic checks | Milestone 1 |
-| Document | Finds documents and reports processing status | Document API | Phase 5 |
-| Research | Finds and summarizes PubMed abstracts, labelled as research | PubMed E-utilities | Phase 5 |
-| Claims | Finds claims policy, starts and tracks claims | Knowledge, Workflow `/claims` | Phase 5 |
-| Authorization | Finds prior authorization policy, starts and tracks requests | Knowledge, Workflow `/authorizations` | Phase 5 |
+| Agent | Role | Tools |
+|---|---|---|
+| Orchestrator | Classifies the request, rewrites follow-ups, picks the next agent | LLM |
+| Knowledge | Retrieves passages and drafts a cited answer | Knowledge `/search`, LLM |
+| Verification | Checks every statement against its cited passage, finds conflicts | LLM, deterministic checks |
+| Document | Finds documents and reports their processing and approval status | Document `/documents` |
+| Research | Finds PubMed abstracts and drafts a cited answer from them | PubMed E-utilities, LLM |
+| Claims | Creates claim drafts and reports a claim's status | Workflow `/claims`, LLM |
+| Authorization | Creates prior authorization drafts and reports their status | Workflow `/authorizations`, LLM |
 
-Until Phase 5, a request meant for one of the last four agents gets a plain statement that the function isn't available
-yet. Policy questions about claims or prior authorization already work, because the Knowledge agent answers them.
+Questions about claims or prior authorization *policy* go to the Knowledge agent. The Claims and Authorization agents act
+only on a request to start a case or check one.
+
+## Claims and prior authorization
+
+1. The agent reads the member reference, code, amount and date from the message. If something is missing, it asks for it.
+   It never fills in a value itself.
+2. It creates a draft, then hands over to the Knowledge agent for the policy that applies.
+3. The answer carries a button. **Only a person can send a case to the payer.** No agent has a tool for it.
+4. When the payer decides, the Workflow Service publishes `approval.decided`, and the decision appears as a new message in
+   the same conversation.
+
+Only synthetic member references such as `TEST-1234` are accepted. The calls use the person's own token, so the Workflow
+Service applies its own role checks: claims staff can't open authorization requests, and the reverse.
+
+## Research
+
+PubMed receives only topic words from the question. Names, identifiers and numbers are removed first. Research answers
+are labelled as published research, not institutional policy, and the two are never mixed in one answer. An abstract is
+not the full article, and the answer links to each one.
 
 ## Shared state
 
-`question`, `standalone_question`, `history`, `intent`, `passages`, `draft`, `verification`, `attempts`, `outcome`,
-`answer`, `citations`, `notices` and `trace`. Each node returns only the fields it changes. `trace` is append-only and
+`question`, `standalone_question`, `history`, `intent`, `passages`, `draft`, `attempts`, `problems`, `case_answer`,
+`actions`, `outcome`, `gap_reason`, `answer`, `citations`, `notices` and `trace`. Each node returns only the fields it changes. `trace` is append-only and
 records the agent, what it decided and how long it took.
 
 ## Verification rules
@@ -54,5 +73,5 @@ a `knowledge.gap` event is published.
 
 ## Failure handling
 
-If Knowledge or the LLM is unreachable, the user gets an error that says the service is unavailable. It is never
+If a service, PubMed or the LLM is unreachable, the user gets an error that says so. It is never
 reported as missing evidence, because that would be misleading.

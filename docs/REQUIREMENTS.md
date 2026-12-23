@@ -27,8 +27,8 @@ say so when the evidence is missing.
 | F6 | Say so clearly when evidence is insufficient, and record a knowledge gap | Milestone 1 |
 | F7 | Flag conflicting sources and documents past their review date | Milestone 1 |
 | F8 | Keep conversation history and collect answer feedback | Milestone 1 |
-| F9 | Search PubMed and keep research separate from institutional policy | Phase 5 |
-| F10 | Run claims and prior authorization workflows against a mock payer | Phase 5 |
+| F9 | Search PubMed and keep research separate from institutional policy | Milestone 3 |
+| F10 | Run claims and prior authorization workflows against a mock payer | Milestone 3 |
 | F11 | Provide the full set of ten frontend pages | Phase 6 |
 | F12 | Evaluate answers with RAGAS on a synthetic dataset | Phase 7 |
 

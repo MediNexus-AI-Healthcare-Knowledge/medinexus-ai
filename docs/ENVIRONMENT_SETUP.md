@@ -1,7 +1,7 @@
 # Environment setup
 
 Each service reads its own `services/<name>/.env`. `python scripts/init_env.py` creates them from `.env.example`, which
-explains every setting. After a change, run `docker compose up --detach --wait` to apply it.
+explains every setting. Run it again after an update of the code: it adds new settings and changes nothing else. After a change, run `docker compose up --detach --wait` to apply it.
 
 ## Use a language model on your computer with Ollama
 
@@ -44,6 +44,13 @@ tested against a stand-in server, not with Ollama itself.
    ```
 
 You can do step 2 alone. Then no data has to be deleted, and search keeps matching on words.
+
+## PubMed and the payer
+
+PubMed needs no account. `PUBMED_API_KEY` in the agent-orchestration service is optional and raises NCBI's request limit.
+The computer must be able to reach `eutils.ncbi.nlm.nih.gov`.
+
+`PAYER_URL` and `PAYER_API_KEY` in the workflow service point to the mock payer. No real payer is supported.
 
 ## Use Azure
 

@@ -5,6 +5,7 @@ Start the application as described in the [README](../README.md).
 | Address | What it is |
 |---|---|
 | <http://localhost:8080> | The application, through the gateway |
+| `http://localhost:8010/docs` | The mock payer. Without Docker only, because Docker doesn't publish this port |
 | `http://localhost:8001` to `8006`, path `/docs` | Each service's API, in the order of the table in [MICROSERVICES.md](MICROSERVICES.md) |
 
 ## Set up Python and Node
@@ -39,9 +40,9 @@ isn't published, so add `ports: ["127.0.0.1:5432:5432"]` to it while you do this
 
 ## Running without Docker
 
-`python scripts/run_local.py` keeps its data and one log per service in `data/local/`. Delete that folder to start again,
-also after a change to a database model, because this mode creates tables directly and doesn't run migrations. Events that
-are still waiting are lost when it stops. If a document stays unfinished, use the reprocess endpoint.
+`python scripts/run_local.py` keeps its data and one log per service in `data/local/`. Delete that folder to start again.
+This mode creates tables directly and doesn't run migrations, so after a change to a database model it renames the folder
+and starts empty. It rebuilds the frontend when its source files changed. Events that are still waiting are lost when it stops. If a document stays unfinished, use the reprocess endpoint.
 
 Language model settings are still read from each service's `.env`. Without Docker, Ollama's address is
 `http://localhost:11434/v1`.
@@ -55,4 +56,6 @@ Language model settings are still read from each service's `.env`. Without Docke
 | `port is already allocated` | Another program uses port 8080 or 8001 to 8006. Stop it, or change the first port number in `docker-compose.yml` |
 | A document stays on "Waiting" | Look at `docker compose logs document-service knowledge-service` |
 | `the index was built with ...` | The embedding model changed. See [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) |
+| "The payer can't be reached" after an update, with Docker | The new settings are missing. Run `python scripts/init_env.py`, then start again |
+| PubMed can't be reached | The computer or its network blocks `eutils.ncbi.nlm.nih.gov` |
 | A service isn't healthy | Open its `/health/ready` page to see which dependency is unavailable |

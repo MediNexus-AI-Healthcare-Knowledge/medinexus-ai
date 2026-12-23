@@ -40,6 +40,7 @@ erDiagram
     text content
     string outcome
     json citations
+    json actions
     json trace }
   message_feedback { uuid id PK
     uuid message_id FK
@@ -50,6 +51,33 @@ erDiagram
     string status
     string requested_by
     string decided_by }
+  claims { uuid id PK
+    string number UK
+    string status
+    string member_reference
+    string service_code
+    decimal amount
+    date date_of_service
+    string authorization_number
+    string payer_reference
+    string conversation_id
+    string created_by }
+  prior_authorizations { uuid id PK
+    string number UK
+    string status
+    string member_reference
+    string service_code
+    boolean urgent
+    text supporting_information
+    string payer_reference
+    string conversation_id
+    string created_by }
+  workflow_events { uuid id PK
+    uuid case_id
+    string status
+    string note
+    string actor
+    datetime created_at }
   audit_events { uuid event_id PK
     string event_type
     string actor_id
@@ -66,8 +94,12 @@ erDiagram
 | `identity` | `users` | - |
 | `documents` | `documents`, `document_versions` | - |
 | `chat` | `conversations`, `messages`, `message_feedback` | - |
-| `workflow` | `approvals` | `claims`, `prior_authorizations`, `workflow_events` (Phase 5) |
+| `workflow` | `approvals`, `claims`, `prior_authorizations`, `workflow_events` | - |
 | `audit` | `audit_events`, `knowledge_gaps` | `evaluation_runs`, `evaluation_scores` (Phase 7) |
+
+`workflow_events.case_id` points to either a claim or a prior authorization, so it has no foreign key. A case moves from
+`draft` through `submitting` to `pending`, `needs_information`, `approved` or `denied`. `submitting` is set by a conditional
+update, so two clicks can't send a case twice.
 
 Each service has its own Alembic migrations, run by its container before the service starts locally. In Kubernetes they
 should run as a job, so that several replicas don't migrate at once.
