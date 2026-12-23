@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from pydantic import BaseModel
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from medinexus_shared.messaging import EventBus
@@ -99,6 +99,12 @@ class CaseService:
             query = query.where(model.number == number.upper())
         with self._sessions() as session:
             return [self.kind.output.model_validate(case) for case in session.scalars(query)]
+
+    def count_by_status(self) -> dict[CaseStatus, int]:
+        status = self.kind.model.status
+        with self._sessions() as session:
+            found = dict(session.execute(select(status, func.count()).group_by(status)).all())
+        return {value: found.get(value, 0) for value in CaseStatus}
 
     def get(self, case_id: uuid.UUID) -> CaseOut:
         with self._sessions() as session:

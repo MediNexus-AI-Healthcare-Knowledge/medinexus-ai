@@ -1,16 +1,32 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { ROLE_NAMES } from "../api/types";
+import { ROLE_NAMES, type Role } from "../api/types";
 import { useAuth } from "../auth";
+import { AUTHORIZATIONS, CLAIMS } from "../cases";
+
+/** Hiding a link is a convenience. The services check the role on every request. */
+const PAGES: { path: string; name: string; roles?: Role[] }[] = [
+  { path: "/dashboard", name: "Dashboard" },
+  { path: "/assistant", name: "Assistant" },
+  { path: "/history", name: "History" },
+  { path: "/documents", name: "Documents" },
+  { path: "/claims", name: "Claims", roles: CLAIMS.roles },
+  { path: "/authorizations", name: "Prior authorization", roles: AUTHORIZATIONS.roles },
+  { path: "/admin", name: "Admin", roles: ["reviewer_admin"] },
+  { path: "/monitoring", name: "Monitoring", roles: ["reviewer_admin"] },
+];
 
 export function Layout() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, hasRole } = useAuth();
   return (
     <div className="app">
       <header className="topbar">
         <span className="brand">MediNexus AI</span>
         <nav aria-label="Main">
-          <NavLink to="/assistant">Assistant</NavLink>
-          <NavLink to="/documents">Documents</NavLink>
+          {PAGES.filter((page) => !page.roles || hasRole(...page.roles)).map((page) => (
+            <NavLink key={page.path} to={page.path}>
+              {page.name}
+            </NavLink>
+          ))}
         </nav>
         <div className="account">
           <span className="account-name">

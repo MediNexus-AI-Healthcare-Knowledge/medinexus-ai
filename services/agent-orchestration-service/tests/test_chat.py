@@ -222,6 +222,29 @@ def test_conversations_are_private():
         assert app.client.put(url, json={"rating": rating}, headers=NURSE).status_code == 204
 
 
+def test_conversation_search():
+    app = App()
+    first = app.ask("When is the sepsis team called?")["conversation_id"]
+    app.ask("What is the 100% visitor rule?")
+    find = lambda text, user=NURSE: app.client.get(  # noqa: E731
+        "/api/v1/conversations", params={"search": text}, headers=user
+    ).json()
+    assert [c["id"] for c in find("SEPSIS TEAM")] == [first]
+    assert [c["title"] for c in find("100%")] == ["What is the 100% visitor rule?"]
+    assert find("%") == find("100%")
+    assert find("sepsis", as_user("someone-else", Role.CLINICIAN)) == []
+
+
+def test_feedback_summary_is_for_administrators():
+    app = App()
+    message = app.ask()["message"]["id"]
+    app.client.put(f"/api/v1/messages/{message}/feedback", json={"rating": "up"}, headers=NURSE)
+    url = "/api/v1/messages/feedback-summary"
+    assert app.client.get(url, headers=NURSE).status_code == 403
+    admin = as_user("admin", Role.REVIEWER_ADMIN)
+    assert app.client.get(url, headers=admin).json() == {"days": 7, "up": 1, "down": 0}
+
+
 def test_rate_limit():
     app = App(requests_per_minute=2)
     assert [app.post().status_code for _ in range(3)] == [200, 200, 429]

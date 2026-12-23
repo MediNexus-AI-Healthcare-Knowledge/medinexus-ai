@@ -29,7 +29,7 @@ say so when the evidence is missing.
 | F8 | Keep conversation history and collect answer feedback | Milestone 1 |
 | F9 | Search PubMed and keep research separate from institutional policy | Milestone 3 |
 | F10 | Run claims and prior authorization workflows against a mock payer | Milestone 3 |
-| F11 | Provide the full set of ten frontend pages | Phase 6 |
+| F11 | Provide the full set of ten frontend pages | Milestone 4 |
 | F12 | Evaluate answers with RAGAS on a synthetic dataset | Phase 7 |
 
 ## Safety requirements

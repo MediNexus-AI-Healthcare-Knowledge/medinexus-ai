@@ -194,3 +194,12 @@ def test_find_by_number_and_status(client):
 
 def test_mock_payer_checks_its_key(payer):
     assert payer.app.get("/payer/v1/requests/APP-1", headers={"X-API-Key": "wrong"}).status_code == 401
+
+
+def test_summary_counts_each_status(client):
+    start(client)
+    url, user = start(client)
+    submit(client, url, user)
+    counts = client.get("/api/v1/claims/summary", headers=user).json()
+    assert (counts["draft"], counts["approved"], counts["denied"]) == (1, 1, 0)
+    assert client.get("/api/v1/claims/summary", headers=COORDINATOR).status_code == 403

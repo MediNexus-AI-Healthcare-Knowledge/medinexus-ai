@@ -111,7 +111,7 @@ export function DocumentsPage() {
       {reviews && approvals.length > 0 && (
         <section className="panel" aria-labelledby="review-title">
           <h2 id="review-title">Waiting for your review</h2>
-          <ul className="reviews">
+          <ul className="rows">
             {approvals.map((approval) => (
               <li key={approval.id}>
                 <span>

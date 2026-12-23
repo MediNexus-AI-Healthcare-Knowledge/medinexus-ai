@@ -21,6 +21,7 @@
 | Databases | One login per service, limited to its own schema |
 | Secrets | Settings files are ignored by Git. Local passwords are random |
 | Logs | Emails, phone numbers, record numbers and tokens are masked. Request bodies aren't logged |
+| Oversight | Administrators see counts of answers and ratings, never another person's conversation. A knowledge gap shows the question with identifiers masked |
 | Errors | Internal details stay in the log. The user gets a reference to quote |
 | Limits | Per address at the gateway, and per user for chat |
 | Containers | Services run as a user without root rights |
@@ -43,6 +44,8 @@ start in this mode when `ENVIRONMENT` is `staging` or `production`.
 
 ## Known limits
 
+- **Service readiness is public at the gateway.** `/api/v1/health/<service>` shows, without sign-in, whether each service
+  and its dependencies are reachable. In Azure, restrict it in API Management.
 - **Masking is best effort.** It finds common patterns only. It doesn't make text anonymous, and questions are stored as
   typed in the chat database. The interface asks users not to enter patient details.
 - **The local safety rules are simple.** They catch known phrases. Azure AI Content Safety is required when deployed.

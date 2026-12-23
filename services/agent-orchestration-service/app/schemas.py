@@ -103,3 +103,9 @@ class ConversationDetail(ConversationOut):
 class FeedbackRequest(BaseModel):
     rating: Literal["up", "down"]
     comment: str | None = Field(default=None, max_length=1000)
+
+
+class FeedbackSummary(BaseModel):
+    days: int
+    up: int
+    down: int

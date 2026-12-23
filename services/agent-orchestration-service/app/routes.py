@@ -1,17 +1,18 @@
 import json
 import logging
 from collections.abc import Iterator
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 
 from medinexus_shared.logging import correlation_id_var, get_correlation_id
 from medinexus_shared.schemas import ApiError
-from medinexus_shared.security import ALL_USER_ROLES, Principal, require_roles
+from medinexus_shared.security import ALL_USER_ROLES, Principal, Role, require_roles
 from medinexus_shared.utilities.app import ERROR_RESPONSES
 
-from .schemas import ChatRequest, ChatResponse, ConversationDetail, ConversationOut, FeedbackRequest
+from .schemas import ChatRequest, ChatResponse, ConversationDetail, ConversationOut, FeedbackRequest, FeedbackSummary
 from .service import ChatService
 
 logger = logging.getLogger(__name__)
@@ -71,9 +72,14 @@ def _error(code: str, message: str, correlation_id: str) -> str:
 
 @router.get("/conversations", tags=["conversations"], summary="The user's conversations")
 def conversations(
-    user: Principal = Depends(signed_in_user), service: ChatService = Depends(get_chat)
+    search: Annotated[str | None, Query(max_length=100, description="Words in the title or in a message")] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    user: Principal = Depends(signed_in_user),
+    service: ChatService = Depends(get_chat),
 ) -> list[ConversationOut]:
-    return service.list_conversations(user)
+    """Newest first."""
+    return service.list_conversations(user, search, limit, offset)
 
 
 @router.get("/conversations/{conversation_id}", tags=["conversations"], summary="One conversation with its messages")
@@ -81,6 +87,16 @@ def conversation(
     conversation_id: UUID, user: Principal = Depends(signed_in_user), service: ChatService = Depends(get_chat)
 ) -> ConversationDetail:
     return service.get_conversation(conversation_id, user)
+
+
+@router.get("/messages/feedback-summary", tags=["chat"], summary="How many answers were rated helpful")
+def feedback_summary(
+    days: Annotated[int, Query(ge=1, le=90)] = 7,
+    _: Principal = Depends(require_roles(Role.REVIEWER_ADMIN)),
+    service: ChatService = Depends(get_chat),
+) -> FeedbackSummary:
+    """Counts only. Conversations stay private."""
+    return service.feedback_summary(days)
 
 
 @router.put("/messages/{message_id}/feedback", status_code=204, tags=["chat"], summary="Rate an answer")

@@ -67,6 +67,23 @@ The diagram and the written instructions differ slightly on document processing.
 
 Neither adds a service or a database connection.
 
+## Pages
+
+| Page | Address | Who | Services it uses |
+|---|---|---|---|
+| Login | any, before sign-in | Everyone | Identity |
+| Dashboard | `/dashboard` | Everyone, content by role | Document, Agent Orchestration, Workflow, Audit |
+| AI Assistant | `/assistant` | Everyone | Agent Orchestration, Workflow |
+| Conversation History | `/history` | Everyone, own conversations | Agent Orchestration |
+| Document Upload and Document Management | `/documents` | Everyone reads. Knowledge manager and reviewer upload | Document, Workflow |
+| Claims Workflow | `/claims` | Claims staff, reviewer | Workflow |
+| Prior Authorization Workflow | `/authorizations` | Authorization coordinator, reviewer | Workflow |
+| Admin Dashboard | `/admin` | Reviewer | Identity, Audit |
+| Monitoring & Evaluation Dashboard | `/monitoring` | Reviewer | Audit, Agent Orchestration, readiness of all |
+
+Document Upload is a form on the Documents page, so nine addresses cover the ten pages. The gateway passes
+`/api/v1/health/<service>` to each service's readiness check, so no service has to call the others for it.
+
 ## Azure services and local adapters
 
 Each external dependency sits behind an interface and is chosen by an environment variable. The local adapter is for

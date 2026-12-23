@@ -228,7 +228,10 @@ Sends a `step` event as each agent finishes, then one `answer` event with the ve
 
 The user's conversations.
 
+Newest first.
+
 - **Access:** clinician, researcher, claims_staff, auth_coordinator, knowledge_manager, reviewer_admin
+- **Query:** `search` (string), `limit` (integer), `offset` (integer)
 - **Response 200:** list of ConversationOut
 
 ### GET /api/v1/conversations/{conversation_id}
@@ -237,6 +240,16 @@ One conversation with its messages.
 
 - **Access:** clinician, researcher, claims_staff, auth_coordinator, knowledge_manager, reviewer_admin
 - **Response 200:** ConversationDetail
+
+### GET /api/v1/messages/feedback-summary
+
+How many answers were rated helpful.
+
+Counts only. Conversations stay private.
+
+- **Access:** reviewer_admin
+- **Query:** `days` (integer)
+- **Response 200:** FeedbackSummary
 
 ### PUT /api/v1/messages/{message_id}/feedback
 
@@ -255,6 +268,7 @@ Rate an answer.
 - **ConversationDetail:** `id` (uuid), `title` (string), `updated_at` (date-time), `messages` (list of MessageOut)
 - **ConversationOut:** `id` (uuid), `title` (string), `updated_at` (date-time)
 - **FeedbackRequest:** `rating` (`up`, `down`), `comment` (string, optional)
+- **FeedbackSummary:** `days` (integer), `up` (integer), `down` (integer)
 - **MessageOut:** `id` (uuid), `role` (`user`, `assistant`), `content` (string), `created_at` (date-time), `intent` (Intent, optional), `outcome` (Outcome, optional), `generated_by` (string, optional), `citations` (list of Citation, optional), `notices` (list of string, optional), `actions` (list of Action, optional), `trace` (list of TraceStep, optional)
 - **TraceStep:** `agent` (string), `action` (string), `duration_ms` (integer), `details` (object, optional)
 - **Intent:** `knowledge`, `document`, `research`, `claims`, `authorization`, `clinical_decision`
@@ -306,6 +320,13 @@ The history is left out here. Read one case to get it.
 - **Query:** `status` (CaseStatus), `number` (string), `limit` (integer)
 - **Response 200:** list of ClaimOut
 
+### GET /api/v1/claims/summary
+
+How many of each claim status there are.
+
+- **Access:** claims_staff, reviewer_admin
+- **Response 200:** object
+
 ### GET /api/v1/claims/{case_id}
 
 One claim with its history.
@@ -354,6 +375,13 @@ The history is left out here. Read one case to get it.
 - **Access:** auth_coordinator, reviewer_admin
 - **Query:** `status` (CaseStatus), `number` (string), `limit` (integer)
 - **Response 200:** list of AuthorizationOut
+
+### GET /api/v1/authorizations/summary
+
+How many of each prior authorization request status there are.
+
+- **Access:** auth_coordinator, reviewer_admin
+- **Response 200:** object
 
 ### GET /api/v1/authorizations/{case_id}
 
@@ -410,16 +438,35 @@ The audit trail, newest first.
 - **Query:** `event_type` (EventType), `actor_id` (string), `correlation_id` (string), `limit` (integer)
 - **Response 200:** list of AuditEventOut
 
+### GET /api/v1/audit-events/summary
+
+Use and results of the assistant over the last days.
+
+- **Access:** reviewer_admin
+- **Query:** `days` (integer)
+- **Response 200:** ActivitySummary
+
 ### GET /api/v1/knowledge-gaps
 
 Questions that approved documents could not answer.
 
 - **Access:** reviewer_admin, knowledge_manager
-- **Query:** `limit` (integer)
+- **Query:** `status` (`open`, `resolved`), `limit` (integer)
 - **Response 200:** list of KnowledgeGapOut
+
+### PATCH /api/v1/knowledge-gaps/{gap_id}
+
+Mark a knowledge gap as resolved, or open it again.
+
+- **Access:** reviewer_admin, knowledge_manager
+- **Request (JSON):** `status` (`open`, `resolved`)
+- **Response 200:** KnowledgeGapOut
 
 **Schemas**
 
+- **ActivitySummary:** `days` (integer), `answers` (integer), `per_day` (list of DayCount), `by_outcome` (object), `by_intent` (object), `median_latency_ms` (integer), `p95_latency_ms` (integer), `events` (object), `open_knowledge_gaps` (integer)
 - **AuditEventOut:** `event_id` (uuid), `event_type` (string), `producer` (string), `actor_id` (string), `correlation_id` (string), `occurred_at` (date-time), `payload` (object)
+- **DayCount:** `day` (date), `count` (integer)
 - **KnowledgeGapOut:** `id` (uuid), `question` (string), `reason` (string), `status` (string), `created_at` (date-time)
+- **KnowledgeGapUpdate:** `status` (`open`, `resolved`)
 - **EventType:** `document.uploaded`, `document.processed`, `chat.completed`, `knowledge.gap`, `approval.requested`, `approval.decided`

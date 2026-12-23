@@ -34,6 +34,10 @@ def build_router(kind: CaseKind, input_type: type[CaseInput], update_type: type[
         """The history is left out here. Read one case to get it."""
         return cases.list(status, number, limit)
 
+    @router.get("/summary", summary=f"How many of each {kind.label} status there are")
+    def summary(_: Principal = Depends(allowed), cases: CaseService = Depends(service)) -> dict[CaseStatus, int]:
+        return cases.count_by_status()
+
     @router.get("/{case_id}", summary=f"One {kind.label} with its history")
     def get(case_id: UUID, _: Principal = Depends(allowed), cases: CaseService = Depends(service)) -> output:
         return cases.get(case_id)

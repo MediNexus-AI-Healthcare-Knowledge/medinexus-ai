@@ -2,9 +2,9 @@ import logging
 import time
 import uuid
 from collections.abc import Iterator
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from medinexus_shared.logging import mask_identifiers
@@ -23,6 +23,7 @@ from .schemas import (
     ConversationDetail,
     ConversationOut,
     FeedbackRequest,
+    FeedbackSummary,
     Intent,
     MessageOut,
     Outcome,
@@ -168,13 +169,20 @@ class ChatService:
 
     # Conversations and feedback
 
-    def list_conversations(self, user: Principal) -> list[ConversationOut]:
+    def list_conversations(
+        self, user: Principal, search: str | None = None, limit: int = 100, offset: int = 0
+    ) -> list[ConversationOut]:
         query = (
             select(Conversation)
             .where(Conversation.user_id == user.id)
-            .order_by(Conversation.updated_at.desc())
-            .limit(100)
+            .order_by(Conversation.updated_at.desc(), Conversation.id)
+            .limit(limit)
+            .offset(offset)
         )
+        if search and search.strip():
+            text = search.strip()
+            found = select(Message.conversation_id).where(Message.content.icontains(text, autoescape=True))
+            query = query.where(or_(Conversation.title.icontains(text, autoescape=True), Conversation.id.in_(found)))
         with self._sessions() as session:
             return [ConversationOut.model_validate(c) for c in session.scalars(query)]
 
@@ -203,6 +211,16 @@ class ChatService:
             feedback.comment = body.comment
             session.add(feedback)
             session.commit()
+
+    def feedback_summary(self, days: int) -> FeedbackSummary:
+        query = (
+            select(MessageFeedback.rating, func.count())
+            .where(MessageFeedback.created_at >= utcnow() - timedelta(days=days))
+            .group_by(MessageFeedback.rating)
+        )
+        with self._sessions() as session:
+            counts = dict(session.execute(query).all())
+        return FeedbackSummary(days=days, up=counts.get("up", 0), down=counts.get("down", 0))
 
     @staticmethod
     def _own_conversation(session: Session, conversation_id: uuid.UUID, user: Principal) -> Conversation:

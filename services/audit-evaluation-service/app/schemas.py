@@ -1,5 +1,5 @@
-from datetime import datetime
-from typing import Any
+from datetime import date, datetime
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -25,3 +25,26 @@ class KnowledgeGapOut(BaseModel):
     reason: str
     status: str
     created_at: datetime
+
+
+class KnowledgeGapUpdate(BaseModel):
+    status: Literal["open", "resolved"]
+
+
+class DayCount(BaseModel):
+    day: date
+    count: int
+
+
+class ActivitySummary(BaseModel):
+    """How the assistant was used and how it answered. Days are in UTC."""
+
+    days: int
+    answers: int
+    per_day: list[DayCount]
+    by_outcome: dict[str, int]
+    by_intent: dict[str, int]
+    median_latency_ms: int | None
+    p95_latency_ms: int | None
+    events: dict[str, int]
+    open_knowledge_gaps: int

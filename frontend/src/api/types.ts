@@ -27,6 +27,7 @@ export interface UserProfile {
   display_name: string;
   email: string | null;
   roles: Role[];
+  last_seen_at: string;
 }
 
 export interface AuthConfig {
@@ -77,11 +78,28 @@ export interface CaseAction {
   label: string;
 }
 
+export type CaseStatus = "draft" | "submitting" | "pending" | "needs_information" | "approved" | "denied";
+
 export interface WorkflowCase {
   id: string;
   number: string;
-  status: "draft" | "submitting" | "pending" | "needs_information" | "approved" | "denied";
+  status: CaseStatus;
   status_reason: string | null;
+  member_reference: string;
+  service_code: string;
+  description: string;
+  payer_reference: string | null;
+  created_by_name: string;
+  created_at: string;
+  updated_at: string;
+  history: { status: CaseStatus; note: string | null; actor: string; created_at: string }[];
+  /** Claims only. */
+  amount?: string;
+  date_of_service?: string;
+  authorization_number?: string | null;
+  /** Prior authorization requests only. */
+  urgent?: boolean;
+  supporting_information?: string;
 }
 
 export interface Message {
@@ -137,4 +155,34 @@ export interface Approval {
   requested_by: string;
   requested_by_name: string;
   requested_at: string;
+}
+
+export interface KnowledgeGap {
+  id: string;
+  question: string;
+  reason: string;
+  status: "open" | "resolved";
+  created_at: string;
+}
+
+export interface AuditEvent {
+  event_id: string;
+  event_type: string;
+  producer: string;
+  actor_id: string | null;
+  correlation_id: string;
+  occurred_at: string;
+  payload: Record<string, unknown>;
+}
+
+export interface ActivitySummary {
+  days: number;
+  answers: number;
+  per_day: { day: string; count: number }[];
+  by_outcome: Record<string, number>;
+  by_intent: Record<string, number>;
+  median_latency_ms: number | null;
+  p95_latency_ms: number | null;
+  events: Record<string, number>;
+  open_knowledge_gaps: number;
 }

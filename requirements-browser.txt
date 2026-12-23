@@ -1,0 +1,3 @@
+# Only for tests/browser. After installing, run: playwright install chromium
+-r requirements-dev.txt
+playwright==1.63.0

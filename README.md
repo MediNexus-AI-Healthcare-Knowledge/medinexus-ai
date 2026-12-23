@@ -11,6 +11,8 @@ React frontend, and is designed for Azure.
 
 - Upload a document, have a second person approve it, ask a question, and get a verified answer with citations.
 - Start a claim or a prior authorization request in the chat, submit it to a pretend payer, and see the decision.
+- Work with claims and requests on their own pages, look back at your conversations, and follow use and problems on the
+  Admin and Monitoring pages (reviewer / admin only).
 - Find a document and its status, or search PubMed for research.
 
 This runs entirely on your computer, with or without Docker. The Azure integrations are written but have not been run
@@ -89,7 +91,7 @@ shared/           token checks, event and API contracts, logging, application fa
 infrastructure/   local gateway and database setup (Kubernetes, monitoring and Azure follow in Phases 7 and 8)
 samples/          synthetic documents
 scripts/          setup, seeding, tests and documentation
-tests/e2e/        tests of the running application
+tests/            tests of the running application, through its API (e2e) and in a browser (browser)
 docs/             documentation
 ```
 

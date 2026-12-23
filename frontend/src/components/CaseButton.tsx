@@ -1,16 +1,9 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { CaseAction, WorkflowCase } from "../api/types";
+import { CASE_STATUS } from "../cases";
 import { ErrorNotice } from "./Notice";
-
-const STATUS: Record<WorkflowCase["status"], string> = {
-  draft: "Draft, not sent",
-  submitting: "Being submitted",
-  pending: "Sent. Waiting for the payer's decision",
-  needs_information: "The payer needs more information",
-  approved: "Approved by the payer",
-  denied: "Denied by the payer",
-};
 
 /** The step that only a person can take: sending a draft to the payer. */
 export function CaseButton({ action }: { action: CaseAction }) {
@@ -45,7 +38,7 @@ export function CaseButton({ action }: { action: CaseAction }) {
       ) : (
         current && (
           <span role="status">
-            <strong>{action.number}</strong> {STATUS[current.status]}. {current.status_reason}
+            <strong>{action.number}</strong> {CASE_STATUS[current.status].sentence}. {current.status_reason}
           </span>
         )
       )}
@@ -54,6 +47,7 @@ export function CaseButton({ action }: { action: CaseAction }) {
           Check for a decision
         </button>
       )}
+      {current && <Link to={path}>Open {action.number}</Link>}
       <ErrorNotice error={error} />
     </div>
   );

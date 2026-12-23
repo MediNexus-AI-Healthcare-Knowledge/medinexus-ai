@@ -6,6 +6,7 @@
 | Unit tests, one service | `python scripts/test.py knowledge-service` | The same |
 | Frontend | `npm test` and `npm run build` in `frontend/` | `npm install` |
 | End to end | `pytest tests/e2e` | The application running |
+| Browser | `pytest tests/browser` | The application running with samples, `pip install -r requirements-browser.txt` and `playwright install chromium` |
 
 Unit tests use in-memory stand-ins for the database, Redis and the event bus. The end-to-end tests use the real
 containers, or the version without Docker. They add documents called "E2E visiting hours", so use them on a development database only.
@@ -20,6 +21,7 @@ containers, or the version without Docker. They add documents called "E2E visiti
 - **Claims and prior authorization:** missing details, wrong role, double submission, payer outage, each payer decision.
 - **Research:** no identifiers sent to PubMed, outages, no mixing with policy.
 - **Events:** retry, dead letter, one delivery to each service.
+- **Pages:** each role sees only its own pages, forms, search, no errors in the browser's console.
 - **Whole path:** upload, approve, ask, cite, replace with a new version. Start a case, submit it, receive the decision.
 
 ## What they don't cover

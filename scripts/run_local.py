@@ -118,7 +118,11 @@ async def gateway(request: Request) -> Response:
     if not path.startswith("/api/"):
         file = (DIST / path.lstrip("/")).resolve()
         return FileResponse(file if file.is_file() and file.is_relative_to(DIST.resolve()) else DIST / "index.html")
-    service = service_for(path)
+    if path.startswith("/api/v1/health/"):
+        service, path = f"{path.rsplit('/', 1)[-1]}-service", "/health/ready"
+        service = service if service in PORTS else None
+    else:
+        service = service_for(path)
     if service is None:
         return PlainTextResponse("Not found at the gateway", 404)
     url = httpx.URL(f"http://127.0.0.1:{PORTS[service]}{path}", query=request.url.query.encode())

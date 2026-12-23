@@ -1,4 +1,5 @@
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { api, askQuestion } from "../api/client";
 import type { Conversation, Message, TraceStep } from "../api/types";
 import { Answer } from "../components/Answer";
@@ -12,7 +13,10 @@ const EXAMPLES = [
 
 export function AssistantPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [conversationId, setConversationId] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const { conversationId } = useParams();
+  // The conversation whose messages are on the screen. The address can be ahead of it for a moment.
+  const shown = useRef<string | undefined>(undefined);
   const [messages, setMessages] = useState<Message[]>([]);
   const [question, setQuestion] = useState("");
   const [steps, setSteps] = useState<TraceStep[] | null>(null);
@@ -34,22 +38,20 @@ export function AssistantPage() {
     end.current?.scrollIntoView({ block: "nearest" });
   }, [messages, steps]);
 
-  function startNew() {
-    setConversationId(null);
+  // Follows the address, which also changes with the browser's back button.
+  useEffect(() => {
+    if (conversationId === shown.current) return;
+    shown.current = conversationId;
+    request.current?.abort();
+    setSteps(null);
     setMessages([]);
     setError(null);
-  }
-
-  async function openConversation(id: string) {
-    setError(null);
-    try {
-      const detail = await api<{ messages: Message[] }>("GET", `/conversations/${id}`);
-      setConversationId(id);
-      setMessages(detail.messages);
-    } catch (problem) {
-      setError(problem);
-    }
-  }
+    if (!conversationId) return;
+    api<{ messages: Message[] }>("GET", `/conversations/${conversationId}`).then(
+      (detail) => shown.current === conversationId && setMessages(detail.messages),
+      (problem) => shown.current === conversationId && setError(problem),
+    );
+  }, [conversationId]);
 
   async function ask(text: string) {
     const asked = text.trim();
@@ -73,8 +75,9 @@ export function AssistantPage() {
     setSteps([]);
     try {
       const onStep = (step: TraceStep) => setSteps((current) => [...(current ?? []), step]);
-      const answer = await askQuestion(asked, conversationId, onStep, controller.signal);
-      setConversationId(answer.conversation_id);
+      const answer = await askQuestion(asked, conversationId ?? null, onStep, controller.signal);
+      shown.current = answer.conversation_id;
+      navigate(`/assistant/${answer.conversation_id}`, { replace: true });
       setMessages((current) => [...current, answer.message]);
       loadConversations();
     } catch (problem) {
@@ -103,7 +106,7 @@ export function AssistantPage() {
   return (
     <div className="assistant">
       <aside aria-label="Conversations">
-        <button type="button" onClick={startNew} disabled={busy}>
+        <button type="button" onClick={() => navigate("/assistant")} disabled={busy}>
           New conversation
         </button>
         <ul>
@@ -114,7 +117,7 @@ export function AssistantPage() {
                 className="quiet"
                 aria-current={conversation.id === conversationId}
                 disabled={busy}
-                onClick={() => openConversation(conversation.id)}
+                onClick={() => navigate(`/assistant/${conversation.id}`)}
               >
                 {conversation.title}
               </button>
