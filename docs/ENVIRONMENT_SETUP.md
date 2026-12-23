@@ -85,7 +85,8 @@ service's values again, the command switches it back. An Ollama setup isn't touc
 A change of storage, search or embedding model starts with empty data without Docker. With Docker, upload the documents
 again, or start empty with `docker compose down --volumes`. With and without Docker use different search indexes.
 
-**Tested with stand-in servers, Azurite and Microsoft's Service Bus emulator, not with real Azure resources yet.**
+**The AI models work with real Azure. The other services were tested with stand-in servers, Azurite and Microsoft's
+Service Bus emulator only.**
 
 PostgreSQL, Redis, Entra ID and Key Vault are not in this file. They aren't needed on your computer, and are set when the
 application is deployed. There, services sign in with managed identities instead of keys. See [DEPLOYMENT.md](DEPLOYMENT.md).

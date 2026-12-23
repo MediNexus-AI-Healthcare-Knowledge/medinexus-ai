@@ -72,8 +72,9 @@ def test_classify(llm):
 
 
 def test_draft_sends_numbered_sources_and_reasons(llm):
-    llm.replies.append({"sufficient": True, "answer": "Fact [1]."})
-    assert llm.model.draft("Q?", [hit("Source text.")], ["wrong number"]).answer == "Fact [1]."
+    llm.replies.append({"sufficient": True, "answer": "Fact [1, 2].", "sources_disagree": True})
+    draft = llm.model.draft("Q?", [hit("Source text.")], ["wrong number"])
+    assert (draft.answer, draft.sources_disagree) == ("Fact [1][2].", True)
     sent = llm.requests[0][2]["messages"][1]["content"]
     assert '<source number="1"' in sent
     assert "wrong number" in sent

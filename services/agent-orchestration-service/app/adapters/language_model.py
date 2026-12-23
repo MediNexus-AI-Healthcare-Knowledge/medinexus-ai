@@ -28,6 +28,7 @@ class Classification:
 class Draft:
     sufficient: bool
     answer: str
+    sources_disagree: bool = False
 
 
 class CaseRequest(BaseModel):
@@ -145,7 +146,7 @@ class ExtractiveModel:
 
 
 class _ClassificationOutput(BaseModel):
-    intent: Literal["knowledge", "document", "research", "claims", "authorization", "clinical_decision"]
+    intent: Literal["knowledge", "document", "research", "claims", "authorization", "clinical_decision", "small_talk"]
     standalone_question: str
 
 
@@ -171,6 +172,7 @@ CASE_FIELDS = {
 class _AnswerOutput(BaseModel):
     sufficient: bool
     answer: str
+    sources_disagree: bool
 
 
 class _StatementCheck(BaseModel):
@@ -263,7 +265,13 @@ class ChatModel:
         if problems:
             user += "\nYour last answer was refused for these reasons. Fix them:\n- " + "\n- ".join(problems)
         result = self._ask(_AnswerOutput, prompts.ANSWER, user)
-        return Draft(result.sufficient and bool(result.answer.strip()), result.answer.strip())
+        # Models also write [1, 2] for [1][2].
+        answer = re.sub(
+            r"\[\d{1,2}(?:\s*[,;]\s*\d{1,2})+\]",
+            lambda match: "".join(f"[{number}]" for number in re.findall(r"\d+", match.group())),
+            result.answer.strip(),
+        )
+        return Draft(result.sufficient and bool(answer), answer, result.sources_disagree)
 
     def unsupported(self, statements: list[str], passages: list[SearchHit]) -> list[int]:
         numbered = "\n".join(f"{number}. {text}" for number, text in enumerate(statements, 1))

@@ -100,6 +100,16 @@ def test_draft_that_stays_wrong_is_withheld():
     assert gap.payload["reason"] == "answer_not_verified"
 
 
+def test_disagreement_is_told_in_a_notice():
+    quick = hit("Escalate a positive screen at the latest after 20 minutes.", "Quick Reference", "d2")
+    draft = f"The sources disagree. {GOOD} Escalate a positive screen after 20 minutes [2]."
+    message = App(ScriptedModel(draft), [ESCALATION, quick]).ask()["message"]
+    assert message["outcome"] == "answered"
+    assert "disagree" not in message["content"]
+    assert len(message["citations"]) == 2
+    assert message["notices"] == ["The sources give different information. Confirm which one applies."]
+
+
 def test_second_opinion_can_refuse_an_answer():
     app = App(ScriptedModel(GOOD, GOOD, refuse=[[0], [0]]))
     assert app.ask()["message"]["outcome"] == "insufficient_evidence"
@@ -117,10 +127,40 @@ def test_citations_are_renumbered_in_order_of_use():
 )
 def test_missing_evidence_is_said_and_recorded(hits, reason):
     app = App(hits=hits)
+    app.documents.documents = [{"versions": [{"is_current": True}]}]
     assert app.ask("What is the visitor policy for MRN: 12345678?")["message"]["outcome"] == "insufficient_evidence"
     payload = app.events.published[1].payload
     assert payload["reason"] == reason
     assert "12345678" not in payload["question"]
+
+
+@pytest.mark.parametrize("documents", [[], [{"versions": [{"is_current": False}]}]])
+def test_no_documents_is_said_and_is_not_a_gap(documents):
+    app = App(hits=[])
+    app.documents.documents = documents
+    message = app.ask()["message"]
+    assert message["outcome"] == "insufficient_evidence"
+    assert "no approved documents that you can read yet" in message["content"]
+    assert [e.event_type for e in app.events.published] == ["chat.completed"]
+
+
+@pytest.mark.parametrize("message", ["hi", "Hello there!", "good morning", "Thanks a lot :)", "what can you answer?"])
+def test_small_talk_gets_a_greeting_and_is_not_a_gap(message):
+    app = App()
+    answer = app.ask(message)["message"]
+    assert (answer["intent"], answer["outcome"]) == ("small_talk", "completed")
+    assert answer["content"].startswith("Hello!")
+    assert app.knowledge.calls == []
+    assert [e.event_type for e in app.events.published] == ["chat.completed"]
+
+
+def test_a_greeting_with_a_question_is_answered():
+    assert App().ask(f"Hi! {QUESTION}")["message"]["outcome"] == "answered"
+
+
+def test_model_can_recognize_other_small_talk():
+    app = App(ScriptedModel(intent=Intent.SMALL_TALK))
+    assert app.ask("Lovely weather today")["message"]["outcome"] == "completed"
 
 
 @pytest.mark.parametrize(

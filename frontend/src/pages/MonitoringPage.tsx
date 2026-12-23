@@ -30,6 +30,7 @@ const INTENTS: Record<string, string> = {
   document: "Finding documents",
   authorization: "Prior authorization",
   clinical_decision: "Clinical decisions",
+  small_talk: "Greetings",
   none: "Blocked before sorting",
 };
 

@@ -17,8 +17,8 @@ React frontend, and is designed for Azure.
 - Score the answers to a set of test questions, and check that the audit trail is unchanged.
 - Follow requests in Grafana, Kibana and Langfuse, if you start those extras.
 
-This runs entirely on your computer, with or without Docker, or in a local Kubernetes cluster. The Azure integrations and
-the deployment are written but have not been run against real Azure resources.
+This runs entirely on your computer, with or without Docker, or in a local Kubernetes cluster. The AI models work with
+real Azure. The other Azure integrations and the deployment are written but have not been run against real resources.
 [docs/ROADMAP.md](docs/ROADMAP.md) lists what is done and what is pending.
 
 ## Start it

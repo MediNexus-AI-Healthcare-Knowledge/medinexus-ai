@@ -7,7 +7,7 @@ flowchart TD
   S([Question]) --> G[Input screening]
   G -->|blocked| F[Finalize]
   G --> O{Orchestrator}
-  O -->|clinical decision| F
+  O -->|clinical decision, greeting| F
   O --> K[Knowledge agent]
   O --> R[Research agent]
   O --> D[Document agent]
@@ -26,7 +26,7 @@ flowchart TD
 | Agent | Role | Tools |
 |---|---|---|
 | Orchestrator | Classifies the request, rewrites follow-ups, picks the next agent | LLM |
-| Knowledge | Retrieves passages and drafts a cited answer | Knowledge `/search`, LLM |
+| Knowledge | Retrieves passages and drafts a cited answer. Says so when there are no documents yet | Knowledge `/search`, Document `/documents`, LLM |
 | Verification | Checks every statement against its cited passage, finds conflicts | LLM, deterministic checks |
 | Document | Finds documents and reports their processing and approval status | Document `/documents` |
 | Research | Finds PubMed abstracts and drafts a cited answer from them | PubMed E-utilities, LLM |
@@ -57,7 +57,7 @@ not the full article, and the answer links to each one.
 
 ## Shared state
 
-`question`, `standalone_question`, `history`, `intent`, `passages`, `draft`, `attempts`, `problems`, `case_answer`,
+`question`, `standalone_question`, `history`, `intent`, `passages`, `draft`, `sources_disagree`, `attempts`, `problems`, `case_answer`,
 `actions`, `outcome`, `gap_reason`, `answer`, `citations`, `notices` and `trace`. Each node returns only the fields it changes. `trace` is append-only and
 records the agent, what it decided and how long it took.
 
@@ -67,10 +67,12 @@ records the agent, what it decided and how long it took.
 2. Every number in a statement must appear in a passage it cites.
 3. Enough of the statement's meaningful words must appear in the cited passages.
 4. With an LLM configured, a second model call judges whether each statement follows from its sources.
-5. Similar statements with different numbers in different documents are reported as a possible conflict.
+5. A remark that the sources disagree is taken out, because no source can support it, and is shown as a notice instead.
+   The version number of a cited document is not treated as a fact.
+6. Similar statements with different numbers in different documents are reported as a possible conflict.
 
 A failed draft is rewritten once with the reasons. If it fails again, the user is told there isn't enough evidence, and
-a `knowledge.gap` event is published.
+a `knowledge.gap` event is published. Greetings, and questions asked while there are no documents at all, are not gaps.
 
 ## Traces
 

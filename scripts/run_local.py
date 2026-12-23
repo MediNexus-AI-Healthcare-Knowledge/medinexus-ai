@@ -7,10 +7,13 @@ It replaces three parts of the approved setup, on this computer only: SQLite fil
 in-memory Redis, and a small proxy instead of Nginx. Docker Compose stays the reference for local development.
 """
 
+import contextlib
 import hashlib
+import logging
 import os
 import secrets
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -190,7 +193,6 @@ def set_aside_old_data(azure: dict[str, dict[str, str]]) -> None:
         kept = DATA.with_name(f"local-{time.strftime('%Y%m%d-%H%M%S')}")
         DATA.rename(kept)
         print(f"The database structure or the Azure services changed. Starting empty. The earlier data is in {kept}")
-        print("Load the samples again with: python scripts/seed.py")
     if not DATA.exists() and "SEARCH_ENDPOINT" in azure["knowledge-service"]:
         # The index still holds the documents of the earlier data. Only this script uses this index.
         subprocess.run(
@@ -219,6 +221,11 @@ def build_frontend() -> None:
     marker.write_text(current, encoding="utf-8")
 
 
+def has_documents() -> bool:
+    with contextlib.closing(sqlite3.connect(DATA / "document-service" / "service.db")) as database:
+        return database.execute("select exists(select * from documents)").fetchone()[0] == 1
+
+
 def wait_until_ready(processes: dict[str, subprocess.Popen]) -> None:
     deadline = time.monotonic() + 90
     for name, port in PORTS.items():
@@ -234,7 +241,13 @@ def wait_until_ready(processes: dict[str, subprocess.Popen]) -> None:
         print(f"ready: {name}")
 
 
+def is_worth_showing(record: logging.LogRecord) -> bool:
+    """On Windows, asyncio reports every connection that a browser closes early as an error. It is harmless."""
+    return not (record.exc_info and isinstance(record.exc_info[1], ConnectionResetError))
+
+
 def main() -> None:
+    logging.getLogger("asyncio").addFilter(is_worth_showing)
     azure = azure_settings()
     build_frontend()
     set_aside_old_data(azure)
@@ -262,6 +275,9 @@ def main() -> None:
         )
         wait_until_ready(processes)
         print(f"\nOpen http://localhost:{GATEWAY_PORT}   Stop with Ctrl+C. Logs and data are in {DATA}\n")
+        if not has_documents():
+            print("There are no documents yet. To load the samples, open a second terminal in this folder and run:")
+            print("  python scripts/seed.py\n")
         app = Starlette(routes=[Route("/{path:path}", gateway, methods=["GET", "POST", "PUT", "PATCH", "DELETE"])])
         uvicorn.run(app, host="127.0.0.1", port=GATEWAY_PORT, log_level="warning")
     finally:

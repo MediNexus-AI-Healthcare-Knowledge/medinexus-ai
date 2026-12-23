@@ -16,6 +16,19 @@ _PATIENT_DECISION = re.compile(
     re.IGNORECASE,
 )
 
+# The whole message, so that "Hi, when do I ..." is still treated as a question.
+_SMALL_TALK = re.compile(
+    r"\W*(?:(?:hi+|hello|hey|hiya|greetings|namaste|good (?:morning|afternoon|evening|day)|thanks|thank you|thx|ok|okay"
+    r"|bye|goodbye|there|everyone|assistant|so much|very much|a lot|how are you|who are you|what can you (?:do|answer)"
+    r"|what can i ask(?: you)?|help)\W*)+",
+    re.IGNORECASE,
+)
+SMALL_TALK = (
+    "Hello! I answer questions from your organization's approved documents and show where each answer comes from. "
+    "I can also find a document, search PubMed, and help with claims and prior authorizations if your role allows it. "
+    "What would you like to know?"
+)
+
 AGENTS = {
     Intent.KNOWLEDGE: "knowledge",
     Intent.DOCUMENT: "document",
@@ -39,12 +52,16 @@ class OrchestratorAgent:
         question = state["question"]
         if _PATIENT_DECISION.search(question):
             intent, standalone = Intent.CLINICAL_DECISION, question
+        elif _SMALL_TALK.fullmatch(question):
+            intent, standalone = Intent.SMALL_TALK, question
         else:
             result = self._model.classify(question, state.get("history", []))
             intent, standalone = result.intent, result.standalone_question
         update: AgentState = {"intent": intent, "standalone_question": standalone}
         if intent == Intent.CLINICAL_DECISION:
             update |= {"outcome": Outcome.NEEDS_PROFESSIONAL, "answer": NEEDS_PROFESSIONAL}
+        elif intent == Intent.SMALL_TALK:
+            update |= {"outcome": Outcome.COMPLETED, "answer": SMALL_TALK}
         return update
 
     @staticmethod

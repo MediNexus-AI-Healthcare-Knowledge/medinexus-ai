@@ -263,7 +263,7 @@ Rate an answer.
 - **FeedbackSummary:** `days` (integer), `up` (integer), `down` (integer)
 - **MessageOut:** `id` (uuid), `role` (`user`, `assistant`), `content` (string), `created_at` (date-time), `intent` (Intent, optional), `outcome` (Outcome, optional), `generated_by` (string, optional), `citations` (list of Citation, optional), `notices` (list of string, optional), `actions` (list of Action, optional), `trace` (list of TraceStep, optional)
 - **TraceStep:** `agent` (string), `action` (string), `duration_ms` (integer), `details` (object, optional)
-- **Intent:** `knowledge`, `document`, `research`, `claims`, `authorization`, `clinical_decision`
+- **Intent:** `knowledge`, `document`, `research`, `claims`, `authorization`, `clinical_decision`, `small_talk`
 - **Outcome:** `answered`, `insufficient_evidence`, `needs_professional`, `not_available`, `completed`, `needs_information`, `not_found`, `not_permitted`, `update`, `blocked`
 
 ## workflow-service (port 8005)

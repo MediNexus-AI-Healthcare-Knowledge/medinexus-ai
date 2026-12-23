@@ -38,7 +38,7 @@ containers, or the version without Docker. They add documents called "E2E visiti
 
 ## What they don't cover
 
-- **Azure.** The end-to-end tests also pass with stand-in servers for AI Search, embeddings, Document Intelligence and
+- **Azure.** Only the chat and embedding models were used with real Azure, by hand on 2026-12-23. The end-to-end tests also pass with stand-in servers for AI Search, embeddings, Document Intelligence and
   Content Safety, with Azurite, and with Microsoft's Service Bus emulator. Key Vault, a real Entra ID tenant and managed
   identity have not been tried. All need a run against real resources.
 - **PubMed itself.** The tests use a stand-in. The live service was checked by hand on 2026-12-23.

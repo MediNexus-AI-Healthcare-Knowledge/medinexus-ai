@@ -156,7 +156,9 @@ class ChatService:
                 "latency_ms": elapsed,
             }
         }
-        if message.outcome == Outcome.INSUFFICIENT_EVIDENCE and message.intent != Intent.RESEARCH:
+        # An application without documents is not a gap in the documents.
+        is_gap = message.outcome == Outcome.INSUFFICIENT_EVIDENCE and state["gap_reason"] != "no_documents"
+        if is_gap and message.intent != Intent.RESEARCH:
             payloads[EventType.KNOWLEDGE_GAP] = {
                 "message_id": str(message.id),
                 "question": mask_identifiers(question),

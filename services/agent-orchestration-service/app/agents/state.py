@@ -18,6 +18,7 @@ class AgentState(TypedDict, total=False):
     standalone_question: str
     passages: list[SearchHit]
     draft: str
+    sources_disagree: bool
     attempts: int
     problems: list[str]
 

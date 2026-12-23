@@ -13,6 +13,7 @@ class Intent(StrEnum):
     CLAIMS = "claims"
     AUTHORIZATION = "authorization"
     CLINICAL_DECISION = "clinical_decision"
+    SMALL_TALK = "small_talk"
 
 
 class Outcome(StrEnum):

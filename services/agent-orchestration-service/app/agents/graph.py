@@ -25,6 +25,10 @@ INSUFFICIENT = {
     "documents_do_not_answer": "I found related documents, but they don't answer this question.",
     "answer_not_verified": "I found related documents, but I couldn't confirm an answer against them.",
 }
+NO_DOCUMENTS = (
+    "There are no approved documents that you can read yet, so I can't answer questions about guidelines or policies. "
+    "A knowledge manager can upload them on the Documents page, and a reviewer approves them."
+)
 NO_RESEARCH = "I couldn't find PubMed abstracts that answer this. Try fewer or more general words."
 INSUFFICIENT_NEXT_STEP = (
     " The question was recorded as a knowledge gap. Ask the responsible department if it is urgent."
@@ -53,7 +57,7 @@ class AgentGraph:
             "screening": (self._screen, _describe_screening),
             "orchestrator": (OrchestratorAgent(model), _describe_routing),
             "knowledge": (
-                KnowledgeAgent(tools.knowledge, model, safety, settings.retrieval_top_k),
+                KnowledgeAgent(tools.knowledge, tools.documents, model, safety, settings.retrieval_top_k),
                 _describe_retrieval,
             ),
             "research": (ResearchAgent(tools.pubmed, model, safety), _describe_retrieval),
@@ -104,6 +108,8 @@ class AgentGraph:
         if state["outcome"] == Outcome.INSUFFICIENT_EVIDENCE:
             if state["intent"] == Intent.RESEARCH:
                 return {"answer": NO_RESEARCH, "citations": [], "notices": []}
+            if state["gap_reason"] == "no_documents":
+                return {"answer": NO_DOCUMENTS, "citations": []}
             return {"answer": INSUFFICIENT[state["gap_reason"]] + INSUFFICIENT_NEXT_STEP, "citations": []}
         if state["outcome"] == Outcome.ANSWERED and not self._safety.screen_answer(state["answer"]).allowed:
             return {"outcome": Outcome.BLOCKED, "answer": BLOCKED, "citations": [], "notices": []}

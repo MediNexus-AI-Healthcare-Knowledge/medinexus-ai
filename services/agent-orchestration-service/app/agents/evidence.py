@@ -21,6 +21,10 @@ class EvidenceAgent(ABC):
     @abstractmethod
     def retrieve(self, state: AgentState, user_token: str) -> list[SearchHit]: ...
 
+    def missing(self, user_token: str) -> str:
+        """Why nothing was found."""
+        return "no_matching_document"
+
     def notices(self) -> list[str]:
         return []
 
@@ -38,11 +42,12 @@ class EvidenceAgent(ABC):
                 passages = [p for p, flagged in zip(passages, flags, strict=True) if not flagged]
             update |= {"passages": passages, "notices": notices}
         if not passages:
-            return update | {"outcome": Outcome.INSUFFICIENT_EVIDENCE, "gap_reason": "no_matching_document"}
+            reason = self.missing(runtime.context["user_token"])
+            return update | {"outcome": Outcome.INSUFFICIENT_EVIDENCE, "gap_reason": reason}
 
         draft = self._model.draft(question, passages, state.get("problems", []))
         if not draft.sufficient:
             # After a refused draft, giving up is a verification failure, not a missing document.
             reason = "answer_not_verified" if state.get("problems") else "documents_do_not_answer"
             return update | {"outcome": Outcome.INSUFFICIENT_EVIDENCE, "gap_reason": reason}
-        return update | {"draft": draft.answer}
+        return update | {"draft": draft.answer, "sources_disagree": draft.sources_disagree}
