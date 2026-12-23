@@ -14,7 +14,8 @@ COPY services/agent-orchestration-service/alembic.ini ./
 COPY services/agent-orchestration-service/migrations ./migrations
 COPY services/agent-orchestration-service/app ./app
 
-USER app
+# A number, so that Kubernetes can see that it is not root.
+USER 10001
 EXPOSE 8002
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health/ready', timeout=4)"]

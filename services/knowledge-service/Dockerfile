@@ -12,7 +12,8 @@ RUN pip install --no-deps /tmp/shared && rm -rf /tmp/shared
 RUN useradd --create-home --uid 10001 app && install -d -o app -g app /service/data
 COPY services/knowledge-service/app ./app
 
-USER app
+# A number, so that Kubernetes can see that it is not root.
+USER 10001
 EXPOSE 8003
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health/ready', timeout=4)"]
