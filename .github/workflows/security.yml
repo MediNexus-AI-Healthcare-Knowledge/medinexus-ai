@@ -1,0 +1,65 @@
+# Looks for secrets and known vulnerabilities, for every pull request, before every release and once a week.
+name: Security
+
+on:
+  pull_request:
+  workflow_call:
+  schedule:
+    - cron: "30 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  code:
+    name: Secrets, dependencies and deployment files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 } # Secrets are looked for in the whole history.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - name: Install the tools
+        run: |
+          scripts/install_tools.sh "$RUNNER_TEMP/tools" gitleaks kubectl trivy
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          pip install pip-audit==2.10.1
+      - run: gitleaks git --redact --no-banner .
+      # CVE-2026-137940 is in Pillow, which RAGAS brings along. It needs an image from an attacker, and the service never
+      # opens images. There was no fixed version on 2026-12-23. Remove the exception when there is one.
+      - name: Python dependencies
+        run: |
+          for file in services/*/requirements.txt services/*/requirements-ragas.txt; do
+            echo "$file"
+            pip-audit --requirement "$file" --no-deps --disable-pip --ignore-vuln CVE-2026-137940
+          done
+      - run: npm audit --audit-level=high
+        working-directory: frontend
+      # The finished files are scanned, because the parts don't show what is added to every container.
+      - name: Kubernetes files and Dockerfiles
+        run: |
+          mkdir scan
+          kubectl kustomize infrastructure/kubernetes/production > scan/production.yaml
+          cp frontend/Dockerfile scan/frontend.Dockerfile
+          for file in services/*/Dockerfile; do cp "$file" "scan/$(basename "$(dirname "$file")").Dockerfile"; done
+          trivy config --exit-code 1 --severity HIGH,CRITICAL scan
+
+  images:
+    name: Images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: scripts/install_tools.sh "$RUNNER_TEMP/tools" trivy
+      - run: python3 scripts/init_env.py
+      - run: docker compose build
+      # Only what an update can fix. The rest is listed by: trivy image medinexus-<name>
+      - name: Scan each image
+        run: |
+          failed=0
+          for image in $(docker compose config --images | grep '^medinexus-' | sort -u); do
+            "$RUNNER_TEMP/tools/trivy" image --exit-code 1 --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL "$image" || failed=1
+          done
+          exit $failed

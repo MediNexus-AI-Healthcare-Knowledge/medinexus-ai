@@ -1,0 +1,84 @@
+# Deploys one commit to one environment. Staging builds the images. Production copies the same images from staging.
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment: { type: string, required: true }
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write # Signs in to Azure without a stored password.
+    env:
+      GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      TAG: ${{ github.sha }}
+      ENVIRONMENT: ${{ inputs.environment }}
+      IMAGES: identity-service agent-orchestration-service knowledge-service document-service workflow-service audit-evaluation-service frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - run: pip install httpx==0.29.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Read the addresses of the environment
+        run: |
+          az deployment group show -g "$GROUP" -n main --query properties.outputs > values.json
+          jq -r '"REGISTRY=\(.registry.value)\nCLUSTER=\(.clusterName.value)\nADDRESS=\(.applicationUrl.value)"' \
+            values.json >> "$GITHUB_ENV"
+      - name: Build the images
+        if: inputs.environment == 'staging'
+        run: |
+          python scripts/init_env.py # Docker Compose needs the files. Nothing from them gets into an image.
+          docker compose build
+          az acr login --name "${REGISTRY%%.*}"
+          for image in $IMAGES; do
+            docker tag "medinexus-$image" "$REGISTRY/$image:$TAG"
+            docker push --quiet "$REGISTRY/$image:$TAG"
+          done
+      - name: Copy the images from staging
+        if: inputs.environment == 'production'
+        env:
+          SOURCE: ${{ vars.STAGING_REGISTRY }}
+        run: |
+          for image in $IMAGES; do
+            az acr import --name "${REGISTRY%%.*}" --source "$SOURCE/$image:$TAG" --image "$image:$TAG" --force
+          done
+      - name: Sign in to the cluster
+        run: |
+          sudo az aks install-cli
+          az aks get-credentials -g "$GROUP" -n "$CLUSTER"
+          kubelogin convert-kubeconfig -l azurecli
+      - name: Deploy
+        id: deploy
+        run: |
+          python scripts/render_kubernetes.py "$ENVIRONMENT" values.json "$TAG" > manifests.yaml
+          kubectl apply -f manifests.yaml
+          for deployment in $(kubectl -n medinexus get deployments -o name); do
+            kubectl -n medinexus rollout status "$deployment" --timeout=10m
+          done
+      - name: Check it from outside
+        id: check
+        run: python scripts/smoke.py "$ADDRESS"
+      # Database changes stay. So a migration must also work with the version before it.
+      - name: Go back to the version before
+        if: failure() && (steps.deploy.conclusion == 'failure' || steps.check.conclusion == 'failure')
+        run: |
+          kubectl -n medinexus get pods
+          kubectl -n medinexus get events --sort-by=.lastTimestamp | tail -n 30
+          for deployment in $(kubectl -n medinexus get deployments -o name); do
+            kubectl -n medinexus rollout undo "$deployment" || true
+          done

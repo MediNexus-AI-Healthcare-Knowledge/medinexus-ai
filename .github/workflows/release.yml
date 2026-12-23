@@ -1,0 +1,39 @@
+# After a merge to main: all checks, then staging, and production once a person has approved it.
+# Nothing is deployed until the repository variable DEPLOY is "true". docs/DEPLOYMENT.md lists what must exist first.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One release at a time, and none is stopped halfway.
+concurrency:
+  group: release
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  security:
+    uses: ./.github/workflows/security.yml
+
+  staging:
+    needs: [checks, security]
+    if: vars.DEPLOY == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with: { environment: staging }
+
+  # The GitHub environment "production" must require a reviewer. GitHub then waits here for the approval.
+  production:
+    needs: staging
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with: { environment: production }

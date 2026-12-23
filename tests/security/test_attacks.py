@@ -167,3 +167,4 @@ def test_too_many_questions_are_refused(anonymous, token):
     answers = [anonymous.post("/api/v1/chat", json=question, headers=headers).status_code for _ in range(45)]
     assert 429 in answers
     assert set(answers) <= {200, 429}
+    time.sleep(60 - time.time() % 60)  # The limit is counted per minute, and other tests use the same demo user.

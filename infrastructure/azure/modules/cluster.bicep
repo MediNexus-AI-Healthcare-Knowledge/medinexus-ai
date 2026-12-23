@@ -14,6 +14,7 @@ param githubRepository string
 param githubEnvironment string
 
 var roles = {
+  reader: 'acdd72a7-3385-48ef-bd42-f606fba81ae7'
   acrPull: '7f951dda-4ed3-4680-a7ca-43fe172d538d'
   acrPush: '8311e382-0749-4cb8-b61a-304f252e45ec'
   networkContributor: '4d97b98b-1d4f-4787-a291-c67834d212e7'
@@ -159,6 +160,16 @@ resource githubPush 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (d
     principalId: github!.properties.principalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.acrPush)
+  }
+}
+
+// To read the outputs of the deployment.
+resource githubRead 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deploys) {
+  name: guid(resourceGroup().id, prefix, 'github', roles.reader)
+  properties: {
+    principalId: github!.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.reader)
   }
 }
 
