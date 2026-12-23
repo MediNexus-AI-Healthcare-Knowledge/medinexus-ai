@@ -4,3 +4,7 @@
     allowPrivilegeEscalation: false
     readOnlyRootFilesystem: true
     capabilities: { drop: [ALL] }
+# Requests can still arrive for a moment after Kubernetes decides to stop a container.
+- op: add
+  path: /spec/template/spec/containers/0/lifecycle
+  value: { preStop: { sleep: { seconds: 8 } } }

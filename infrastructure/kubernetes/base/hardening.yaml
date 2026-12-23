@@ -11,5 +11,7 @@ spec:
       securityContext:
         runAsNonRoot: true
         seccompProfile: { type: RuntimeDefault }
+      # Time to finish an answer that is being written.
+      terminationGracePeriodSeconds: 120
       volumes:
         - { name: tmp, emptyDir: {} }
