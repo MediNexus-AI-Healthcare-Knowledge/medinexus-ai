@@ -7,6 +7,7 @@ from typing import Protocol
 
 from ..logging import correlation_id_var, get_correlation_id
 from ..schemas.events import Event, EventType
+from ..utilities.telemetry import SpanKind, span, trace_headers
 
 logger = logging.getLogger(__name__)
 Handler = Callable[[Event], None]
@@ -25,15 +26,23 @@ class EventBus(Protocol):
     def ping(self) -> None: ...
 
 
-def with_correlation_id(event: Event) -> Event:
-    return event if event.correlation_id else event.model_copy(update={"correlation_id": get_correlation_id()})
+def with_context(event: Event) -> Event:
+    """Adds what the consumer needs to continue the request that caused the event."""
+    return event.model_copy(
+        update={
+            "correlation_id": event.correlation_id or get_correlation_id(),
+            "trace_context": event.trace_context or trace_headers(),
+        }
+    )
 
 
 def handle(handler: Handler, event: Event) -> None:
     """Run a handler under the correlation ID of the request that caused the event."""
     reset = correlation_id_var.set(event.correlation_id)
     try:
-        handler(event)
+        attributes = {"event_id": event.event_id, "correlation_id": event.correlation_id}
+        with span(f"handle {event.event_type.value}", SpanKind.CONSUMER, event.trace_context, **attributes):
+            handler(event)
         logger.info("event handled", extra={"event_type": event.event_type, "event_id": event.event_id})
     finally:
         correlation_id_var.reset(reset)
@@ -47,7 +56,7 @@ class InMemoryEventBus:
         self._handlers: dict[EventType, list[Handler]] = defaultdict(list)
 
     def publish(self, event: Event) -> None:
-        event = with_correlation_id(event)
+        event = with_context(event)
         self.published.append(event)
         for handler in self._handlers[event.event_type]:
             handle(handler, event)

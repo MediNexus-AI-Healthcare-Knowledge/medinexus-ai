@@ -5,7 +5,9 @@ from typing import ClassVar, Literal, Protocol
 
 from pydantic import BaseModel
 
+from medinexus_shared.logging import mask_identifiers
 from medinexus_shared.schemas import ApiError, SearchHit
+from medinexus_shared.utilities.telemetry import span
 
 from .. import prompts
 from ..config import Settings
@@ -197,6 +199,7 @@ class ChatModel:
         else:
             api_key = "not-needed"
         self.name = settings.llm_model
+        self._capture_content = settings.langfuse_capture_content
         # Temperature is left at its default, because reasoning models refuse other values.
         self._model = ChatOpenAI(
             model=settings.llm_model,
@@ -208,18 +211,30 @@ class ChatModel:
         )
 
     def _ask(self, schema: type[BaseModel], system: str, user: str):
-        try:
-            result = self._model.with_structured_output(schema, method="json_schema").invoke(
-                [("system", system), ("user", user)]
-            )
-        except Exception as exc:
-            logger.exception("language model call failed")
-            raise ApiError(
-                503, "llm_unavailable", "The language model isn't available right now. Try again soon."
-            ) from exc
-        if result is None:
-            raise ApiError(503, "llm_unavailable", "The language model gave no usable answer. Try again.")
-        return result
+        attributes = {
+            "langfuse.observation.type": "generation",
+            "langfuse.version": prompts.VERSION,
+            "gen_ai.request.model": self.name,
+        }
+        with span(schema.__name__.strip("_").removesuffix("Output").lower(), agents=True, **attributes) as current:
+            if self._capture_content:
+                current.set_attribute("langfuse.observation.input", mask_identifiers(f"{system}\n\n{user}"))
+            try:
+                model = self._model.with_structured_output(schema, method="json_schema", include_raw=True)
+                result = model.invoke([("system", system), ("user", user)])
+            except Exception as exc:
+                logger.exception("language model call failed")
+                raise ApiError(
+                    503, "llm_unavailable", "The language model isn't available right now. Try again soon."
+                ) from exc
+            usage = result["raw"].usage_metadata or {}
+            for direction in ("input", "output"):
+                current.set_attribute(f"gen_ai.usage.{direction}_tokens", usage.get(f"{direction}_tokens", 0))
+            if self._capture_content:
+                current.set_attribute("langfuse.observation.output", mask_identifiers(str(result["raw"].content)))
+            if result["parsed"] is None:
+                raise ApiError(503, "llm_unavailable", "The language model gave no usable answer. Try again.")
+            return result["parsed"]
 
     @staticmethod
     def _sources(passages: list[SearchHit]) -> str:

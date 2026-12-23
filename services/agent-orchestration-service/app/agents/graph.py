@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
+from medinexus_shared.utilities.telemetry import span
+
 from .. import prompts
 from ..adapters import ContentSafety, DocumentClient, KnowledgeClient, LanguageModel, PubMedClient, WorkflowClient
 from ..config import Settings
@@ -127,8 +129,12 @@ def traced(agent: str, node: Callable, describe: Callable[[AgentState, AgentStat
 
     def run(state: AgentState, runtime: Runtime[AgentContext]) -> AgentState:
         started = time.perf_counter()
-        update = node(state, runtime) if needs_runtime else node(state)
-        action, details = describe(state, update)
+        parent = runtime.context["trace_parent"]
+        kind = {"langfuse.observation.type": "agent"}
+        with span(agent, parent=parent, agents=True, **kind) as current:
+            update = node(state, runtime) if needs_runtime else node(state)
+            action, details = describe(state, update)
+            current.set_attribute("langfuse.observation.metadata.action", action)
         elapsed = round((time.perf_counter() - started) * 1000)
         return {**update, "trace": [TraceStep(agent=agent, action=action, duration_ms=elapsed, details=details)]}
 

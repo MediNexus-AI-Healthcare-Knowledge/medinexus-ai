@@ -3,6 +3,8 @@ from typing import Literal
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .key_vault import KeyVaultSource
+
 
 class BaseServiceSettings(BaseSettings):
     """Settings every service has. Each service extends this and reads its own .env file."""
@@ -25,6 +27,25 @@ class BaseServiceSettings(BaseSettings):
     event_bus: Literal["redis", "servicebus", "memory"] = "redis"
     redis_url: SecretStr = SecretStr("redis://localhost:6379/0")
     servicebus_namespace: str | None = None
+
+    # Azure Key Vault. Empty means that secrets come from the environment.
+    key_vault_url: str | None = None
+    key_vault_prefix: str | None = None
+
+    # OpenTelemetry. The address of a collector, for example http://otel-collector:4318
+    otel_exporter_otlp_endpoint: str | None = None
+
+    # Langfuse. Used by the services that run or score the agents.
+    langfuse_base_url: str | None = None
+    langfuse_public_key: str = ""
+    langfuse_secret_key: SecretStr = SecretStr("")
+
+    @classmethod
+    def settings_customise_sources(
+        cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
+    ):
+        given = (init_settings, env_settings, dotenv_settings)
+        return (*given, KeyVaultSource(settings_cls, *given))
 
     @model_validator(mode="after")
     def refuse_development_settings_when_deployed(self):

@@ -66,7 +66,7 @@ def create_app(
         lambda app: {"database": lambda: check_database(app), "events": events.ping, "redis": memory.ping},
     )
     app.state.session_factory = create_session_factory(settings.database_url.get_secret_value())
-    app.state.chat = ChatService(app.state.session_factory, graph, memory, events)
+    app.state.chat = ChatService(app.state.session_factory, graph, memory, events, settings.langfuse_capture_content)
     events.subscribe(EventType.APPROVAL_DECIDED, app.state.chat.on_decision)
     app.include_router(router)
     return app

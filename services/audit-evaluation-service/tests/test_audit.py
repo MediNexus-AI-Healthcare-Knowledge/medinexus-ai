@@ -2,10 +2,11 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete, select
 
 from app.config import Settings
 from app.main import create_app
-from app.models import Base
+from app.models import AuditEvent, Base
 from medinexus_shared.messaging import InMemoryEventBus
 from medinexus_shared.schemas import Event, EventType
 from medinexus_shared.security import Role
@@ -84,3 +85,28 @@ def test_gap_can_be_resolved(client, events):
     assert client.patch(url, json={"status": "resolved"}, headers=nurse).status_code == 403
     assert client.patch(url, json={"status": "resolved"}, headers=ADMIN).json()["status"] == "resolved"
     assert client.get("/api/v1/knowledge-gaps", params={"status": "open"}, headers=ADMIN).json() == []
+
+
+def test_changes_to_the_audit_trail_are_found(client, events):
+    check = lambda: client.get("/api/v1/audit-events/check", headers=ADMIN).json()  # noqa: E731
+    assert check()["intact"]
+    for number in range(4):
+        events.publish(Event(event_type=EventType.CHAT_COMPLETED, producer="test", payload={"number": number}))
+    whole = check()
+    assert (whole["intact"], whole["checked"]) == (True, 4)
+
+    sessions = client.app.state.session_factory
+    with sessions() as session:
+        third = session.scalars(select(AuditEvent).where(AuditEvent.position == 3)).one()
+        third.payload = {"number": 99}
+        session.commit()
+    assert (check()["intact"], check()["broken_at"]) == (False, 3)
+
+    with sessions() as session:
+        session.execute(delete(AuditEvent).where(AuditEvent.position == 2))
+        session.commit()
+    assert check()["broken_at"] == 2
+
+
+def test_audit_check_is_for_administrators(client):
+    assert client.get("/api/v1/audit-events/check", headers=as_user("n", Role.CLINICIAN)).status_code == 403

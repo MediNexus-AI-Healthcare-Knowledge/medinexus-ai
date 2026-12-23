@@ -15,6 +15,9 @@ dependencies = [
   "prometheus-client",
   "azure-identity",
   "azure-servicebus",
+  "azure-keyvault-secrets",
+  "opentelemetry-sdk",
+  "opentelemetry-exporter-otlp-proto-http",
 ]
 
 [build-system]

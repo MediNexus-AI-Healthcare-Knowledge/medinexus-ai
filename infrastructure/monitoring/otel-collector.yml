@@ -1,0 +1,19 @@
+# Receives the traces of all services and stores them in Elasticsearch.
+receivers:
+  otlp:
+    protocols:
+      http: { endpoint: "0.0.0.0:4318" }
+
+processors:
+  batch: {}
+
+exporters:
+  elasticsearch:
+    endpoint: http://elasticsearch:9200
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [elasticsearch]

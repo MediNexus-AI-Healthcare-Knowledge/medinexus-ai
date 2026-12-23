@@ -20,8 +20,13 @@ anyio==4.16.0
 azure-core==1.41.0
     # via
     #   azure-identity
+    #   azure-keyvault-secrets
     #   azure-servicebus
 azure-identity==1.27.1
+    # via
+    #   -r services/agent-orchestration-service/requirements.in
+    #   medinexus-shared
+azure-keyvault-secrets==4.12.0
     # via
     #   -r services/agent-orchestration-service/requirements.in
     #   medinexus-shared
@@ -55,6 +60,8 @@ fastapi==0.168.4
     # via
     #   -r services/agent-orchestration-service/requirements.in
     #   medinexus-shared
+googleapis-common-protos==1.76.0
+    # via opentelemetry-exporter-otlp-proto-http
 h11==0.16.0
     # via
     #   httpcore
@@ -85,7 +92,9 @@ idna==3.22
     #   httpx2
     #   requests
 isodate==0.7.2
-    # via azure-servicebus
+    # via
+    #   azure-keyvault-secrets
+    #   azure-servicebus
 jiter==0.21.0
     # via openai
 jsonpatch==1.49
@@ -137,7 +146,34 @@ msal-extensions==1.3.1
 openai==3.76.1
     # via langchain-openai
 opentelemetry-api==1.46.2
-    # via fastapi
+    # via
+    #   fastapi
+    #   opentelemetry-exporter-http-transport
+    #   opentelemetry-exporter-otlp-proto-http
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
+opentelemetry-exporter-http-transport==0.67b2
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-common==0.67b2
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-proto-common==1.46.2
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-proto-http==1.46.2
+    # via
+    #   -r services/agent-orchestration-service/requirements.in
+    #   medinexus-shared
+opentelemetry-proto==1.46.2
+    # via
+    #   opentelemetry-exporter-otlp-proto-common
+    #   opentelemetry-exporter-otlp-proto-http
+opentelemetry-sdk==1.46.2
+    # via
+    #   -r services/agent-orchestration-service/requirements.in
+    #   medinexus-shared
+    #   opentelemetry-exporter-otlp-common
+    #   opentelemetry-exporter-otlp-proto-http
+opentelemetry-semantic-conventions==0.67b2
+    # via opentelemetry-sdk
 ormsgpack==1.13.1
     # via langgraph-checkpoint
 packaging==26.4
@@ -148,6 +184,10 @@ prometheus-client==0.27.0
     # via
     #   -r services/agent-orchestration-service/requirements.in
     #   medinexus-shared
+protobuf==7.37.1
+    # via
+    #   googleapis-common-protos
+    #   opentelemetry-proto
 psycopg==3.3.10
     # via -r services/agent-orchestration-service/requirements.in
 psycopg-binary==3.3.10 ; implementation_name != 'pypy'
@@ -194,6 +234,8 @@ requests==2.34.2
     #   azure-core
     #   langsmith
     #   msal
+    #   opentelemetry-exporter-http-transport
+    #   opentelemetry-exporter-otlp-proto-http
     #   requests-toolbelt
     #   tiktoken
 requests-toolbelt==1.0.0
@@ -223,6 +265,7 @@ typing-extensions==4.16.0
     #   anyio
     #   azure-core
     #   azure-identity
+    #   azure-keyvault-secrets
     #   azure-servicebus
     #   fastapi
     #   langchain-core
@@ -230,6 +273,9 @@ typing-extensions==4.16.0
     #   langsmith
     #   openai
     #   opentelemetry-api
+    #   opentelemetry-exporter-otlp-proto-http
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
     #   pydantic
     #   pydantic-core
     #   pydantic-settings

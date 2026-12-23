@@ -11,6 +11,7 @@ from prometheus_client import (
     CONTENT_TYPE_LATEST,
     CollectorRegistry,
     Counter,
+    Gauge,
     Histogram,
     PlatformCollector,
     ProcessCollector,
@@ -23,12 +24,17 @@ from ..schemas.errors import ApiError, ErrorBody, ErrorResponse
 from ..security.tokens import TokenVerifier
 from .http import RequestContextMiddleware
 from .settings import BaseServiceSettings
+from .telemetry import configure_tracing
 
 ERROR_RESPONSES = {
     401: {"model": ErrorResponse, "description": "Not signed in, or the token is not valid"},
     403: {"model": ErrorResponse, "description": "The user's role does not allow this"},
     422: {"model": ErrorResponse, "description": "The request is not valid"},
 }
+
+
+# FastAPI's own tracing records search text in addresses and the text of exceptions. The middleware below doesn't.
+NO_TELEMETRY = {"tracing": False, "metrics": False, "logs": False, "operation_spans": False, "auto_configure": False}
 
 
 def _error(status: int, code: str, message: str, details=None) -> JSONResponse:
@@ -46,8 +52,15 @@ def create_service_app(
     readiness_checks: Callable[[FastAPI], dict[str, Callable[[], object]]],
 ) -> FastAPI:
     configure_logging(name, settings.log_level)
+    configure_tracing(name, settings)
     logger = logging.getLogger(name)
-    app = FastAPI(title=f"MediNexus AI: {name}", description=description, version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title=f"MediNexus AI: {name}",
+        description=description,
+        version="0.1.0",
+        lifespan=lifespan,
+        telemetry=NO_TELEMETRY,
+    )
     app.state.settings = settings
     app.state.token_verifier = TokenVerifier(settings.auth_issuer, settings.auth_audience, settings.auth_jwks_url)
 
@@ -56,6 +69,7 @@ def create_service_app(
     PlatformCollector(registry=registry)
     requests = Counter("http_requests_total", "Requests", ["service", "method", "route", "status"], registry=registry)
     latency = Histogram("http_request_duration_seconds", "Latency", ["service", "method", "route"], registry=registry)
+    reachable = Gauge("dependency_up", "1 if the service reaches it", ["service", "dependency"], registry=registry)
     app.state.metrics_registry = registry
 
     def observe(method: str, route: str, status: int, seconds: float) -> None:
@@ -87,6 +101,12 @@ def create_service_app(
 
     @app.get("/health/ready", tags=["operations"], summary="Can the service reach what it depends on?")
     async def ready(response: Response) -> dict:
+        results = await check_dependencies()
+        healthy = all(value == "ok" for value in results.values())
+        response.status_code = 200 if healthy else 503
+        return {"status": "ok" if healthy else "unavailable", "dependencies": results}
+
+    async def check_dependencies() -> dict[str, str]:
         results = {}
         for dependency, check in readiness_checks(app).items():
             try:
@@ -95,12 +115,12 @@ def create_service_app(
             except Exception as exc:
                 logger.warning("dependency not ready", extra={"dependency": dependency, "reason": type(exc).__name__})
                 results[dependency] = "unavailable"
-        healthy = all(value == "ok" for value in results.values())
-        response.status_code = 200 if healthy else 503
-        return {"status": "ok" if healthy else "unavailable", "dependencies": results}
+            reachable.labels(name, dependency).set(results[dependency] == "ok")
+        return results
 
     @app.get("/metrics", tags=["operations"], include_in_schema=False)
     async def metrics() -> Response:
+        await check_dependencies()
         return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
 
     return app

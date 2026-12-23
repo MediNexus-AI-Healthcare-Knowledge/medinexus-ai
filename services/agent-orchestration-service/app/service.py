@@ -12,7 +12,9 @@ from medinexus_shared.messaging import EventBus
 from medinexus_shared.schemas import ApiError, Event, EventType
 from medinexus_shared.security import Principal
 from medinexus_shared.utilities.database import utcnow
+from medinexus_shared.utilities.telemetry import detached_span
 
+from . import prompts
 from .agents import AgentGraph
 from .agents.state import AgentContext, AgentState
 from .memory import HISTORY_LENGTH, ChatMemory
@@ -36,7 +38,15 @@ CASE_LABELS = {"claim": "claim", "prior_authorization": "prior authorization req
 
 
 class ChatService:
-    def __init__(self, sessions: sessionmaker[Session], graph: AgentGraph, memory: ChatMemory, events: EventBus):
+    def __init__(
+        self,
+        sessions: sessionmaker[Session],
+        graph: AgentGraph,
+        memory: ChatMemory,
+        events: EventBus,
+        capture_content: bool = False,
+    ):
+        self._capture_content = capture_content
         self._sessions = sessions
         self._graph = graph
         self._memory = memory
@@ -53,12 +63,32 @@ class ChatService:
         # Decided now, so that a case started by an agent can point back to this conversation.
         conversation_id = request.conversation_id or uuid.uuid4()
         asked_at = utcnow()
-        context: AgentContext = {"user_token": user.token, "conversation_id": str(conversation_id)}
         state: AgentState = {}
-        for step, state in self._graph.run(request.question, history, context):  # noqa: B007
-            if step:
-                yield step
-        response = self._save(request, conversation_id, asked_at, state, user)
+        attributes = {
+            "langfuse.trace.name": "chat",
+            "langfuse.session.id": str(conversation_id),
+            "langfuse.user.id": user.id,
+            "langfuse.version": prompts.VERSION,
+        }
+        with detached_span("chat", agents=True, **attributes) as (chat_span, trace_parent):
+            context: AgentContext = {
+                "user_token": user.token,
+                "conversation_id": str(conversation_id),
+                "trace_parent": trace_parent,
+            }
+            for step, state in self._graph.run(request.question, history, context):  # noqa: B007
+                if step:
+                    yield step
+            response = self._save(request, conversation_id, asked_at, state, user)
+            chat_span.set_attributes(
+                {
+                    "langfuse.trace.metadata.intent": response.message.intent or "none",
+                    "langfuse.trace.metadata.outcome": response.message.outcome or "none",
+                }
+            )
+            if self._capture_content:
+                chat_span.set_attribute("langfuse.trace.input", mask_identifiers(request.question))
+                chat_span.set_attribute("langfuse.trace.output", mask_identifiers(response.message.content))
         turns = [
             {"role": "user", "content": request.question},
             {"role": "assistant", "content": response.message.content},

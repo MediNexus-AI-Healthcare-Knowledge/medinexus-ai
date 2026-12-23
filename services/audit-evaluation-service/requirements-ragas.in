@@ -1,0 +1,4 @@
+# RAGAS is large, so it is separate. The Docker image has it. Without Docker, install it to run evaluations:
+# pip install -r services/audit-evaluation-service/requirements-ragas.txt
+-r requirements.in
+ragas==0.4.4

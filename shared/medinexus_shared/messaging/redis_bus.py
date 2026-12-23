@@ -11,7 +11,7 @@ import uuid
 import redis
 
 from ..schemas.events import Event, EventType
-from .bus import MAX_DELIVERIES, Handler, handle, with_correlation_id
+from .bus import MAX_DELIVERIES, Handler, handle, with_context
 
 logger = logging.getLogger(__name__)
 PREFIX = "mnx:events:"
@@ -30,7 +30,7 @@ class RedisStreamsEventBus:
         self._thread: threading.Thread | None = None
 
     def publish(self, event: Event) -> None:
-        event = with_correlation_id(event)
+        event = with_context(event)
         stream = PREFIX + event.event_type
         self._redis.xadd(stream, {"event": event.model_dump_json()}, maxlen=STREAM_LENGTH, approximate=True)
         logger.info("event published", extra={"event_type": event.event_type, "event_id": event.event_id})

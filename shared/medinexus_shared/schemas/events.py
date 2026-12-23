@@ -22,4 +22,6 @@ class Event(BaseModel):
     producer: str
     correlation_id: str = ""
     actor_id: str | None = None
+    # W3C trace headers, so that the consumer's work appears in the same trace.
+    trace_context: dict[str, str] = Field(default_factory=dict)
     payload: dict[str, Any] = Field(default_factory=dict)

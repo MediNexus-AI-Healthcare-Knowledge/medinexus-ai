@@ -1,6 +1,8 @@
 import operator
 from typing import Annotated, TypedDict
 
+from opentelemetry.context import Context
+
 from medinexus_shared.schemas import SearchHit
 
 from ..schemas import Action, Citation, Intent, Outcome, TraceStep
@@ -36,3 +38,5 @@ class AgentContext(TypedDict):
 
     user_token: str
     conversation_id: str
+    # LangGraph can run a node in another thread, so the parent span is passed on by hand.
+    trace_parent: Context

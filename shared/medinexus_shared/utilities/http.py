@@ -5,13 +5,17 @@ import uuid
 from starlette.datastructures import Headers, MutableHeaders
 
 from ..logging import correlation_id_var, get_correlation_id
+from .telemetry import SpanKind, Status, StatusCode, span, trace_headers
 
 CORRELATION_HEADER = "X-Correlation-ID"
+QUIET = ("/health", "/health/ready", "/metrics")
+TRACE_HEADERS = ("traceparent", "tracestate")
 _VALID_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
 
 
 def outgoing_headers(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}", CORRELATION_HEADER: get_correlation_id() or str(uuid.uuid4())}
+    correlation_id = get_correlation_id() or str(uuid.uuid4())
+    return {"Authorization": f"Bearer {token}", CORRELATION_HEADER: correlation_id, **trace_headers()}
 
 
 class RequestContextMiddleware:
@@ -29,7 +33,13 @@ class RequestContextMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        if scope["path"] in QUIET:
+            return await self._handle(scope, receive, send, None)
+        parent = {name: value for name, value in Headers(scope=scope).items() if name in TRACE_HEADERS}
+        with span(scope["method"], SpanKind.SERVER, parent, **{"http.request.method": scope["method"]}) as current:
+            await self._handle(scope, receive, send, current)
 
+    async def _handle(self, scope, receive, send, current):
         incoming = Headers(scope=scope).get(CORRELATION_HEADER, "")
         correlation_id = incoming if _VALID_ID.fullmatch(incoming) else str(uuid.uuid4())
         reset = correlation_id_var.set(correlation_id)
@@ -57,7 +67,13 @@ class RequestContextMiddleware:
             # The route template keeps metric labels bounded. Raw paths would not.
             route = getattr(scope.get("route"), "path", "unmatched")
             self.observe(scope["method"], route, status, seconds)
-            if route not in ("/health", "/health/ready", "/metrics"):
+            if current:
+                current.update_name(f"{scope['method']} {route}")
+                current.set_attributes(
+                    {"http.route": route, "http.response.status_code": status, "correlation_id": correlation_id}
+                )
+                if status >= 500:
+                    current.set_status(Status(StatusCode.ERROR))
                 self.logger.info(
                     "request",
                     extra={

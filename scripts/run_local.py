@@ -55,6 +55,7 @@ ROUTES = {
     "authorizations": "workflow-service",
     "audit-events": "audit-evaluation-service",
     "knowledge-gaps": "audit-evaluation-service",
+    "evaluations": "audit-evaluation-service",
 }
 
 # Creates the tables, then starts the service.

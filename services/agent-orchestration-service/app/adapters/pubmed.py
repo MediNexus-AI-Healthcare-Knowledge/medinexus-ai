@@ -14,6 +14,7 @@ from defusedxml import ElementTree
 from pydantic import SecretStr
 
 from medinexus_shared.schemas import ApiError, SearchHit
+from medinexus_shared.utilities.telemetry import SpanKind, span
 
 logger = logging.getLogger(__name__)
 MAX_ABSTRACT = 4000
@@ -60,6 +61,10 @@ class PubMedClient:
 
     def _get(self, path: str, **params) -> httpx.Response:
         params |= {"db": "pubmed", "tool": "medinexus"}
+        with span(f"PubMed {path}", SpanKind.CLIENT):
+            return self._send(path, params)
+
+    def _send(self, path: str, params: dict) -> httpx.Response:
         if self._key:
             params["api_key"] = self._key.get_secret_value()
         for attempt in range(1, ATTEMPTS + 1):

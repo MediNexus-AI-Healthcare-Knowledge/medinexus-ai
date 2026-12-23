@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,8 +10,19 @@ from medinexus_shared.security import Principal, Role, require_roles
 from medinexus_shared.utilities.app import ERROR_RESPONSES
 from medinexus_shared.utilities.database import get_session
 
+from . import chain
+from .evaluation import EvaluationService
 from .models import AuditEvent, KnowledgeGap
-from .schemas import ActivitySummary, AuditEventOut, KnowledgeGapOut, KnowledgeGapUpdate
+from .schemas import (
+    ActivitySummary,
+    AuditEventOut,
+    ChainCheck,
+    EvaluationInput,
+    EvaluationRunDetail,
+    EvaluationRunOut,
+    KnowledgeGapOut,
+    KnowledgeGapUpdate,
+)
 from .summary import summarize
 
 router = APIRouter(prefix="/api/v1", tags=["audit"], responses=ERROR_RESPONSES)
@@ -46,6 +57,13 @@ def activity_summary(
     return summarize(session, days)
 
 
+@router.get("/audit-events/check", summary="Check that the audit trail is unchanged")
+def check_audit_trail(
+    _: Principal = Depends(require_roles(Role.REVIEWER_ADMIN)), session: Session = Depends(get_session)
+) -> ChainCheck:
+    return chain.check(session)
+
+
 @router.get("/knowledge-gaps", summary="Questions that approved documents could not answer")
 def knowledge_gaps(
     status: Literal["open", "resolved"] | None = None,
@@ -72,3 +90,41 @@ def update_knowledge_gap(
     gap.status = body.status
     session.commit()
     return KnowledgeGapOut.model_validate(gap)
+
+
+def get_evaluations(request: Request) -> EvaluationService:
+    return request.app.state.evaluations
+
+
+@router.post("/evaluations", status_code=202, tags=["evaluation"], summary="Score a set of answers")
+def start_evaluation(
+    body: EvaluationInput,
+    request: Request,
+    user: Principal = Depends(require_roles(Role.REVIEWER_ADMIN)),
+    evaluations: EvaluationService = Depends(get_evaluations),
+) -> EvaluationRunOut:
+    """Runs in the background. Read the evaluation until its status is no longer `running`.
+
+    `scripts/evaluate.py` asks the questions and sends the answers here.
+    """
+    if not request.app.state.can_evaluate:
+        raise ApiError(503, "ragas_missing", "RAGAS isn't installed. Install requirements-ragas.txt of this service.")
+    return evaluations.start(body, user)
+
+
+@router.get("/evaluations", tags=["evaluation"], summary="Evaluations, newest first")
+def list_evaluations(
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    _: Principal = Depends(require_roles(Role.REVIEWER_ADMIN)),
+    evaluations: EvaluationService = Depends(get_evaluations),
+) -> list[EvaluationRunOut]:
+    return evaluations.list(limit)
+
+
+@router.get("/evaluations/{run_id}", tags=["evaluation"], summary="One evaluation with the scores of each question")
+def get_evaluation(
+    run_id: UUID,
+    _: Principal = Depends(require_roles(Role.REVIEWER_ADMIN)),
+    evaluations: EvaluationService = Depends(get_evaluations),
+) -> EvaluationRunDetail:
+    return evaluations.get(run_id)

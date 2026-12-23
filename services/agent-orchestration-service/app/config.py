@@ -30,6 +30,9 @@ class Settings(BaseServiceSettings):
     content_safety_key: SecretStr | None = None
     content_safety_block_severity: int = 4
 
+    # Sends questions and answers to Langfuse, with common identifiers masked. Off sends only names and numbers.
+    langfuse_capture_content: bool = False
+
     retrieval_top_k: int = 6
     max_draft_attempts: int = 2
     requests_per_minute: int = 20

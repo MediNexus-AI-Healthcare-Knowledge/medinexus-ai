@@ -12,7 +12,7 @@ from azure.servicebus import AutoLockRenewer, ServiceBusClient, ServiceBusMessag
 from azure.servicebus.exceptions import ServiceBusError
 
 from ..schemas.events import Event, EventType
-from .bus import Handler, handle, with_correlation_id
+from .bus import Handler, handle, with_context
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ class ServiceBusEventBus:
         self._stopping = threading.Event()
 
     def publish(self, event: Event) -> None:
-        event = with_correlation_id(event)
+        event = with_context(event)
         message = ServiceBusMessage(
             event.model_dump_json(),
             message_id=event.event_id,

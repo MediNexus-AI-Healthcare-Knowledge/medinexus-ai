@@ -1,0 +1,35 @@
+groups:
+  - name: services
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.service }} doesn't answer" }
+      - alert: DependencyDown
+        expr: dependency_up == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.service }} can't reach {{ $labels.dependency }}" }
+      - alert: ManyErrors
+        expr: |
+          sum by (service) (rate(http_requests_total{status=~"5.."}[5m]))
+            / sum by (service) (rate(http_requests_total[5m])) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "More than 5% of the requests to {{ $labels.service }} fail" }
+      - alert: SlowRequests
+        # Chat waits for a language model, so it has its own limit.
+        expr: |
+          histogram_quantile(0.95, sum by (service, le) (
+            rate(http_request_duration_seconds_bucket{route!~"/api/v1/chat.*"}[5m]))) > 2
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "1 in 20 requests to {{ $labels.service }} takes longer than 2 seconds" }
+      - alert: SlowChat
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(http_request_duration_seconds_bucket{route=~"/api/v1/chat.*"}[10m]))) > 30
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "1 in 20 answers takes longer than 30 seconds" }

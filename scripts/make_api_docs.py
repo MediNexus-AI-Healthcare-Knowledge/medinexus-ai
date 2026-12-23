@@ -56,14 +56,6 @@ curl -s $API/documents -H "Authorization: Bearer $TOKEN" -F file=@samples/hand-h
   -F allowed_roles=clinician -F effective_date=2026-01-01
 ```
 
-## Planned endpoints
-
-These contracts are agreed for later phases. They aren't built yet.
-
-| Phase | Service | Endpoint | Purpose |
-|---|---|---|---|
-| 7 | Audit & Evaluation | `POST /evaluations`, `GET /evaluations/{id}` | Run RAGAS on the evaluation dataset |
-
 ## Streaming
 
 `POST /chat/stream` answers with server-sent events: a `step` event for each agent, then one `answer` or `error` event.
