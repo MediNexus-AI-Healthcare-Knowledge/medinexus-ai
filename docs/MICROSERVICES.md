@@ -50,5 +50,6 @@ Each event has an envelope: `event_id`, `event_type`, `occurred_at`, `producer`,
   a repeated or late event can't restore old metadata.
 - `subject_type` is `document_version`, `claim` or `prior_authorization`. Each consumer ignores the types it doesn't own.
 - A failed event is retried, and moves to the dead-letter queue after five attempts.
+- `trace_context` in the envelope lets the consumer continue the trace of the request that caused the event.
 - An event published after its database commit can be lost if the bus is down at that moment. The affected document
   stays visible in its last status and can be reprocessed.

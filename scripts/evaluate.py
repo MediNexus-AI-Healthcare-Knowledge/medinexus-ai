@@ -88,6 +88,8 @@ def main() -> int:
     for result in run["results"]:
         if result["outcome"] != result["expected_outcome"]:
             print(f"  expected {result['expected_outcome']}, got {result['outcome']}: {result['question']}")
+    if run["averages"].get("section_recall") == 0:
+        print("  No expected section was found. Load the samples first with: python scripts/seed.py")
     # A metric that is missing counts as failed, so that a broken judge can't pass the check.
     low = {name: value for name, value in minimums.items() if run["averages"].get(name, -1) < value}
     for name, value in low.items():

@@ -14,6 +14,8 @@ React frontend, and is designed for Azure.
 - Work with claims and requests on their own pages, look back at your conversations, and follow use and problems on the
   Admin and Monitoring pages (reviewer / admin only).
 - Find a document and its status, or search PubMed for research.
+- Score the answers to a set of test questions, and check that the audit trail is unchanged.
+- Follow requests in Grafana, Kibana and Langfuse, if you start those extras.
 
 This runs entirely on your computer, with or without Docker. The Azure integrations are written but have not been run
 against real Azure resources.
@@ -88,10 +90,10 @@ matches words, not meaning. To use a real model, see [docs/ENVIRONMENT_SETUP.md]
 frontend/         React and TypeScript application
 services/         the six services, each with its own code, tests, migrations, settings and Dockerfile
 shared/           token checks, event and API contracts, logging, application factory
-infrastructure/   local gateway and database setup (Kubernetes, monitoring and Azure follow in Phases 7 and 8)
+infrastructure/   local gateway and database setup and monitoring (Kubernetes and Azure follow in Phase 8)
 samples/          synthetic documents
 scripts/          setup, seeding, tests and documentation
-tests/            tests of the running application, through its API (e2e) and in a browser (browser)
+tests/            tests of the running application (e2e, browser) and the evaluation questions (evaluation)
 docs/             documentation
 ```
 
@@ -107,8 +109,8 @@ docs/             documentation
 | [API_DOCUMENTATION](docs/API_DOCUMENTATION.md) | Every endpoint |
 | [DATABASE_DESIGN](docs/DATABASE_DESIGN.md) | Tables and ownership |
 | [SECURITY](docs/SECURITY.md) | Protections in place, and what is missing |
-| [ENVIRONMENT_SETUP](docs/ENVIRONMENT_SETUP.md) | Settings, Ollama and Azure |
-| [LOCAL_DEVELOPMENT](docs/LOCAL_DEVELOPMENT.md) | Changing and debugging the code |
+| [ENVIRONMENT_SETUP](docs/ENVIRONMENT_SETUP.md) | Settings, Ollama, Azure, Entra ID, Key Vault and Langfuse |
+| [LOCAL_DEVELOPMENT](docs/LOCAL_DEVELOPMENT.md) | Changing and debugging the code, and monitoring |
 | [TESTING](docs/TESTING.md) | Running the tests |
 | [DEPLOYMENT](docs/DEPLOYMENT.md) | The plan for Azure |
 | [ROADMAP](docs/ROADMAP.md) | Progress |

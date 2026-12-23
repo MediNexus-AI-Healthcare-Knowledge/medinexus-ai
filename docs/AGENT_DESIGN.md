@@ -72,6 +72,12 @@ records the agent, what it decided and how long it took.
 A failed draft is rewritten once with the reasons. If it fails again, the user is told there isn't enough evidence, and
 a `knowledge.gap` event is published.
 
+## Traces
+
+Each question becomes one trace with a span for every agent and every model call. A model call records the model, the
+tokens and the prompt version, which is `VERSION` in `app/prompts`. Change it whenever a prompt changes, so that Langfuse
+can compare the versions. The scores of an evaluation are attached to the same trace.
+
 ## Failure handling
 
 If a service, PubMed or the LLM is unreachable, the user gets an error that says so. It is never

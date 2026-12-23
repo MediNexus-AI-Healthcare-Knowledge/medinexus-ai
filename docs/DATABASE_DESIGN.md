@@ -82,11 +82,26 @@ erDiagram
     string event_type
     string actor_id
     string correlation_id
-    json payload }
+    json payload
+    int position
+    string previous_hash
+    string hash }
   knowledge_gaps { uuid id PK
     text question
     string reason
     string status }
+  evaluation_runs ||--o{ evaluation_results : has
+  evaluation_runs { uuid id PK
+    string dataset
+    string answered_by
+    string judge
+    string status
+    json averages }
+  evaluation_results { uuid id PK
+    uuid run_id FK
+    text question
+    text answer
+    json scores }
 ```
 
 | Schema | Tables now | Planned |
@@ -95,11 +110,14 @@ erDiagram
 | `documents` | `documents`, `document_versions` | - |
 | `chat` | `conversations`, `messages`, `message_feedback` | - |
 | `workflow` | `approvals`, `claims`, `prior_authorizations`, `workflow_events` | - |
-| `audit` | `audit_events`, `knowledge_gaps` | `evaluation_runs`, `evaluation_scores` (Phase 7) |
+| `audit` | `audit_events`, `knowledge_gaps`, `evaluation_runs`, `evaluation_results` | - |
 
 `workflow_events.case_id` points to either a claim or a prior authorization, so it has no foreign key. A case moves from
 `draft` through `submitting` to `pending`, `needs_information`, `approved` or `denied`. `submitting` is set by a conditional
 update, so two clicks can't send a case twice.
+
+`audit_events` is a chain: `hash` covers the event and the `previous_hash`, so a changed or removed event no longer fits.
+In PostgreSQL, triggers also refuse updates and deletions. [SECURITY.md](SECURITY.md) explains what this can't show.
 
 Each service has its own Alembic migrations, run by its container before the service starts locally. In Kubernetes they
 should run as a job, so that several replicas don't migrate at once.

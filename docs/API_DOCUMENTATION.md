@@ -38,14 +38,6 @@ curl -s $API/documents -H "Authorization: Bearer $TOKEN" -F file=@samples/hand-h
   -F allowed_roles=clinician -F effective_date=2026-01-01
 ```
 
-## Planned endpoints
-
-These contracts are agreed for later phases. They aren't built yet.
-
-| Phase | Service | Endpoint | Purpose |
-|---|---|---|---|
-| 7 | Audit & Evaluation | `POST /evaluations`, `GET /evaluations/{id}` | Run RAGAS on the evaluation dataset |
-
 ## Streaming
 
 `POST /chat/stream` answers with server-sent events: a `step` event for each agent, then one `answer` or `error` event.
@@ -446,6 +438,13 @@ Use and results of the assistant over the last days.
 - **Query:** `days` (integer)
 - **Response 200:** ActivitySummary
 
+### GET /api/v1/audit-events/check
+
+Check that the audit trail is unchanged.
+
+- **Access:** reviewer_admin
+- **Response 200:** ChainCheck
+
 ### GET /api/v1/knowledge-gaps
 
 Questions that approved documents could not answer.
@@ -462,11 +461,42 @@ Mark a knowledge gap as resolved, or open it again.
 - **Request (JSON):** `status` (`open`, `resolved`)
 - **Response 200:** KnowledgeGapOut
 
+### POST /api/v1/evaluations
+
+Score a set of answers.
+
+Runs in the background. Read the evaluation until its status is no longer `running`. `scripts/evaluate.py` asks the questions and sends the answers here.
+
+- **Access:** reviewer_admin
+- **Request (JSON):** `dataset` (string), `answered_by` (string), `samples` (list of EvaluationSample)
+- **Response 202:** EvaluationRunOut
+
+### GET /api/v1/evaluations
+
+Evaluations, newest first.
+
+- **Access:** reviewer_admin
+- **Query:** `limit` (integer)
+- **Response 200:** list of EvaluationRunOut
+
+### GET /api/v1/evaluations/{run_id}
+
+One evaluation with the scores of each question.
+
+- **Access:** reviewer_admin
+- **Response 200:** EvaluationRunDetail
+
 **Schemas**
 
 - **ActivitySummary:** `days` (integer), `answers` (integer), `per_day` (list of DayCount), `by_outcome` (object), `by_intent` (object), `median_latency_ms` (integer), `p95_latency_ms` (integer), `events` (object), `open_knowledge_gaps` (integer)
 - **AuditEventOut:** `event_id` (uuid), `event_type` (string), `producer` (string), `actor_id` (string), `correlation_id` (string), `occurred_at` (date-time), `payload` (object)
+- **ChainCheck:** `intact` (boolean), `checked` (integer), `broken_at` (integer), `last_hash` (string)
 - **DayCount:** `day` (date), `count` (integer)
+- **EvaluationInput:** `dataset` (string), `answered_by` (string), `samples` (list of EvaluationSample)
+- **EvaluationResultOut:** `position` (integer), `question` (string), `answer` (string), `outcome` (string), `expected_outcome` (string), `scores` (object)
+- **EvaluationRunDetail:** `id` (uuid), `dataset` (string), `answered_by` (string), `judge` (string), `sample_count` (integer), `status` (`running`, `completed`, `failed`), `error` (string), `averages` (object), `created_at` (date-time), `finished_at` (date-time), `results` (list of EvaluationResultOut)
+- **EvaluationRunOut:** `id` (uuid), `dataset` (string), `answered_by` (string), `judge` (string), `sample_count` (integer), `status` (`running`, `completed`, `failed`), `error` (string), `averages` (object), `created_at` (date-time), `finished_at` (date-time)
+- **EvaluationSample:** `question` (string), `answer` (string), `outcome` (string), `expected_outcome` (string), `reference` (string, optional), `contexts` (list of string, optional), `sections` (list of string, optional), `reference_sections` (list of string, optional), `trace_id` (string, optional)
 - **KnowledgeGapOut:** `id` (uuid), `question` (string), `reason` (string), `status` (string), `created_at` (date-time)
 - **KnowledgeGapUpdate:** `status` (`open`, `resolved`)
 - **EventType:** `document.uploaded`, `document.processed`, `chat.completed`, `knowledge.gap`, `approval.requested`, `approval.decided`

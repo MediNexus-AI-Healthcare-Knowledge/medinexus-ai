@@ -30,7 +30,7 @@ say so when the evidence is missing.
 | F9 | Search PubMed and keep research separate from institutional policy | Milestone 3 |
 | F10 | Run claims and prior authorization workflows against a mock payer | Milestone 3 |
 | F11 | Provide the full set of ten frontend pages | Milestone 4 |
-| F12 | Evaluate answers with RAGAS on a synthetic dataset | Phase 7 |
+| F12 | Evaluate answers with RAGAS on a synthetic dataset | Milestone 5. Four of the metrics need a judge model |
 
 ## Safety requirements
 

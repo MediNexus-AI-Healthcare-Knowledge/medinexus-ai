@@ -8,6 +8,23 @@ Start the application as described in the [README](../README.md).
 | `http://localhost:8010/docs` | The mock payer. Without Docker only, because Docker doesn't publish this port |
 | `http://localhost:8001` to `8006`, path `/docs` | Each service's API, in the order of the table in [MICROSERVICES.md](MICROSERVICES.md) |
 
+## Monitoring
+
+Optional, and needs Docker and about 4 GB of memory:
+
+```bash
+docker compose -f docker-compose.yml -f infrastructure/monitoring/docker-compose.yml up --build --detach --wait
+```
+
+| Address | What it is |
+|---|---|
+| <http://localhost:3000> | Grafana: health, speed, errors, resources and recent logs |
+| <http://localhost:9090/alerts> | Prometheus and its five alerts |
+| <http://localhost:5601> | Kibana. In Discover, choose "MediNexus logs" or "MediNexus traces" and search for a `trace_id` or `correlation_id` |
+
+Langfuse has its own file, described in [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md). To run both, give all three files with
+`-f`. Use the same files for `down`. Alerts are shown but not sent to anyone.
+
 ## Set up Python and Node
 
 Needed for tests and editor support, not for running the application.

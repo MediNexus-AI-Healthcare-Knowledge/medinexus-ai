@@ -75,6 +75,42 @@ document, or start with empty data. The storage container, Service Bus topics an
 
 ## Entra ID
 
-Create an app registration with app roles whose values match the roles in [REQUIREMENTS.md](REQUIREMENTS.md), plus
-`service` for the managed identities. The service settings are described in each `.env.example`. The frontend's Entra
-sign-in comes in Phase 7, so keep `AUTH_MODE=dev` until then.
+**Not tested against a real tenant yet.** It needs Docker, because `run_local.py` always uses the demo users.
+
+1. Create an app registration. Add the address of the application, `http://localhost:8080`, as a redirect address of the
+   type **Single-page application**.
+2. Under **Expose an API**, accept the suggested `api://<client ID>` and add the scope `access_as_user`.
+3. In the manifest, set `requestedAccessTokenVersion` to `2`.
+4. Under **App roles**, add one role for each value in [REQUIREMENTS.md](REQUIREMENTS.md), for users, and `service`, for
+   applications. Assign people to roles under **Enterprise applications**.
+5. In every service's `.env`, set `AUTH_MODE=entra`, `AUTH_ISSUER`, `AUTH_AUDIENCE` and `AUTH_JWKS_URL` as its comments
+   show, and `SERVICE_TOKEN_AUDIENCE=api://<client ID>`. In the identity service also set `ENTRA_TENANT_ID`,
+   `ENTRA_CLIENT_ID` and `ENTRA_API_SCOPE=api://<client ID>/access_as_user`.
+
+The services call each other with a managed identity that has the `service` role. Containers on your own computer have
+no such identity, so signing in works there, but asking a question about documents needs the services to run in Azure.
+
+## Key Vault
+
+**Not tested against a real vault yet.** Set `KEY_VAULT_URL=https://<name>.vault.azure.net` in a service's settings. When
+it starts, it reads every secret setting that is empty or missing, with a managed identity or your `az login`. The name of
+the secret is the service and the setting with dashes: `DATABASE_URL` of the workflow service is
+`workflow-service-database-url`. The identity needs the role **Key Vault Secrets User**.
+
+## Langfuse
+
+To run it on your computer, add its file. Traces then never leave the computer:
+
+```bash
+docker compose -f docker-compose.yml -f infrastructure/monitoring/langfuse.yml up --build --detach --wait
+```
+
+Open <http://localhost:3001> and sign in as `admin@medinexus.example` with `LANGFUSE_ADMIN_PASSWORD` from `.env`. For
+another Langfuse server, set `LANGFUSE_BASE_URL`, `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` in the agent-orchestration and
+audit-evaluation services instead. Without a language model there are agent traces, but no tokens or costs.
+
+## The judge for RAGAS
+
+In `services/audit-evaluation-service/.env`, set `JUDGE_PROVIDER`, `JUDGE_BASE_URL`, `JUDGE_MODEL` and, for answer relevancy,
+`JUDGE_EMBEDDING_MODEL`. The values are like those of the language model above. Use a different and stronger model than the
+one that writes the answers, if you can. Then run `python scripts/evaluate.py`.

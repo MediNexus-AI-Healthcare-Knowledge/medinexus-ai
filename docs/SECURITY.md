@@ -21,6 +21,9 @@
 | Databases | One login per service, limited to its own schema |
 | Secrets | Settings files are ignored by Git. Local passwords are random |
 | Logs | Emails, phone numbers, record numbers and tokens are masked. Request bodies aren't logged |
+| Audit trail | The database refuses changes, and each event holds the fingerprint of the one before it. The Admin page checks the chain |
+| Traces | Hold no question, answer, address query or error text. Langfuse gets questions only if you turn that on, with identifiers masked |
+| Browser | The content security policy allows only the application itself and Microsoft's sign-in |
 | Oversight | Administrators see counts of answers and ratings, never another person's conversation. A knowledge gap shows the question with identifiers masked |
 | Errors | Internal details stay in the log. The user gets a reference to quote |
 | Limits | Per address at the gateway, and per user for chat |
@@ -35,17 +38,20 @@ start in this mode when `ENVIRONMENT` is `staging` or `production`.
 
 | Gap | Planned |
 |---|---|
-| Entra ID sign-in in the frontend. The services are ready to check Entra tokens, but this is untested | Phase 7 |
-| Key Vault. Secrets come from environment files today | Phase 7 |
+| Entra ID and Key Vault against real resources. Both are built and tested with stand-ins only | When Azure access is available |
+| Sign-in for Grafana, Prometheus and Kibana. Locally they have none and listen on this computer only | Phase 8 |
 | HTTPS. Local traffic is plain HTTP | Phase 8, at API Management and the cluster ingress |
 | Malware scanning of uploads | Phase 8, Microsoft Defender for Storage |
 | Dependency and image scanning | Phase 8, GitHub Actions |
-| Audit records that can't be changed. Today a database administrator could edit them | Phase 7 |
 
 ## Known limits
 
 - **Service readiness is public at the gateway.** `/api/v1/health/<service>` shows, without sign-in, whether each service
   and its dependencies are reachable. In Azure, restrict it in API Management.
+- **The audit chain shows changes, it doesn't prevent them all.** Someone with full rights on the database can turn the
+  triggers off. A changed event, or one removed from the middle, is then found by the check. Two things are not: removing
+  the newest events, and rebuilding the whole chain. Every fingerprint is therefore also written to the log, so compare
+  the last one with the log. Keep the logs where database administrators can't change them.
 - **Masking is best effort.** It finds common patterns only. It doesn't make text anonymous, and questions are stored as
   typed in the chat database. The interface asks users not to enter patient details.
 - **The local safety rules are simple.** They catch known phrases. Azure AI Content Safety is required when deployed.

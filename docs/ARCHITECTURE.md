@@ -65,7 +65,34 @@ The diagram and the written instructions differ slightly on document processing.
    it can't read another service's storage, so it calls Document's API. The alternative was to put the full text in the
    event, which can exceed the Service Bus message size limit. **Approved by the project owner on 2026-12-23.**
 
-Neither adds a service or a database connection.
+3. **Prometheus reads metrics from the services themselves.** The diagram draws them through OpenTelemetry. Reading each
+   service's `/metrics` directly lets Prometheus also see when a service is down, and needs no second copy of the
+   metrics. Traces do go through the OpenTelemetry collector.
+
+None of them adds a service or a database connection.
+
+## Observability
+
+```mermaid
+flowchart LR
+  S[Six services] -->|/metrics| PROM[Prometheus] --> GRAF[Grafana]
+  S -->|traces| COL[OpenTelemetry collector] --> ES[Elasticsearch]
+  S -->|logs| LOG[Logstash] --> ES
+  ES --> KIB[Kibana]
+  ES --> GRAF
+  ORCH[Agent Orchestration] -->|agent and model traces| LF[Langfuse]
+  AUD[Audit & Evaluation] -->|scores| LF
+  AUD -->|runs| RAGAS[RAGAS, a library in the service]
+```
+
+- One trace follows a request through every service, including those reached by an event. Each log line has the
+  `trace_id` and the `correlation_id`, so either one finds everything about a request.
+- Langfuse receives only the agents' part: each agent, each model call with its token count, the prompt version and
+  the outcome. Langfuse works out the cost from the model's name.
+- Questions and answers aren't sent unless `LANGFUSE_CAPTURE_CONTENT=true`, and then with common identifiers masked.
+- `scripts/evaluate.py` asks the questions through the gateway and hands the answers to Audit & Evaluation, so that
+  service doesn't need to call another one.
+- All of it is optional. The application runs the same without it.
 
 ## Pages
 
