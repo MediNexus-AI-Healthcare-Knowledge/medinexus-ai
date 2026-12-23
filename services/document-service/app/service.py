@@ -290,7 +290,9 @@ class DocumentService:
             version.approval_note = "Not approved: the reviewer uploaded this version. Ask someone else to review it."
         elif event.payload["decision"] == "approved":
             version.approval_status = ApprovalStatus.APPROVED
-            changed += self._supersede(version)
+            # Older versions are announced first. The index may briefly miss the document, but it never
+            # serves two versions side by side.
+            changed = [*self._supersede(version), version]
         else:
             version.approval_status = ApprovalStatus.REJECTED
         session.commit()

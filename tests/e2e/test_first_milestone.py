@@ -27,8 +27,13 @@ class User:
         assert response.status_code == status if status else response.is_success, response.text
         return response.json() if response.content else None
 
-    def ask(self, question, **body):
-        return self.call("POST", "/chat", json={"question": question, **body})
+    def ask(self, question):
+        while True:
+            response = self.http.post("/chat", json={"question": question})
+            if response.status_code != 429:
+                assert response.is_success, response.text
+                return response.json()
+            time.sleep(60 - time.time() % 60)  # The limit is counted per minute.
 
 
 @pytest.fixture(scope="module")
@@ -132,17 +137,19 @@ def test_restricted_document_is_never_shown_to_other_roles(manager, reviewer, nu
     assert document["id"] not in [hit["document_id"] for hit in hits]
 
 
-def test_stream_ends_with_the_answer(nurse):
-    with nurse.http.stream("POST", "/chat/stream", json={"question": "What is the parking fee?"}) as response:
+def test_stream_ends_with_the_answer():
+    with User("researcher").http.stream(
+        "POST", "/chat/stream", json={"question": "What is the parking fee?"}
+    ) as response:
         names = [line.removeprefix("event: ") for line in response.iter_lines() if line.startswith("event: ")]
     assert names[-1] == "answer"
     assert set(names[:-1]) == {"step"}
 
 
-def test_audit_trail_links_the_request_to_its_events(nurse, reviewer, word):
+def test_audit_trail_links_the_request_to_its_events(reviewer, word):
     correlation_id = f"e2e-{uuid.uuid4().hex}"
     headers = {"X-Correlation-ID": correlation_id}
-    nurse.call("POST", "/chat", json={"question": f"What is the {word} policy?"}, headers=headers)
+    User("authorization").call("POST", "/chat", json={"question": f"What is the {word} policy?"}, headers=headers)
 
     def events():
         found = reviewer.call("GET", "/audit-events", params={"correlation_id": correlation_id})

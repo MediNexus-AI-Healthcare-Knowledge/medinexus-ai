@@ -168,6 +168,16 @@ def test_new_version_takes_over_on_its_effective_date(client, events, approve_ne
     assert versions[0]["superseded_on"] == starts
 
 
+def test_old_version_leaves_the_index_before_the_new_one_enters(client, events):
+    document = upload(client).json()
+    updated = upload(client, "Version two.", url=f"{URL}/{document['id']}/versions").json()
+    old, new = (v["id"] for v in updated["versions"])
+    decide(events, old)
+    count = len(events.published)
+    decide(events, new)
+    assert [e.payload["version_id"] for e in events.published[count + 1 :]] == [old, new]
+
+
 def test_repeated_upload_event_does_not_restart_finished_work(client, events):
     document = upload(client).json()
     version_id = document["versions"][0]["id"]
