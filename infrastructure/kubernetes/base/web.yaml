@@ -54,7 +54,7 @@ spec:
     spec:
       containers:
         - name: nginx
-          image: nginxinc/nginx-unprivileged:1.28-alpine
+          image: frontend # The same web server, with other settings.
           ports: [{ name: http, containerPort: 8080 }]
           env:
             - { name: NGINX_ENTRYPOINT_LOCAL_RESOLVERS, value: "1" }

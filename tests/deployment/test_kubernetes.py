@@ -83,14 +83,13 @@ def test_no_container_has_special_rights(deployed):
             assert rights["capabilities"]["drop"] == ["ALL"], name
 
 
-def test_our_images_come_from_the_registry_with_the_tag_of_the_commit(deployed):
+def test_images_come_from_the_registry_with_the_tag_of_the_commit(deployed):
     _, objects = deployed
     images = {
         c["image"] for pod in pods(objects).values() for c in [*pod["containers"], *pod.get("initContainers", [])]
     }
-    ours = {image for image in images if not image.startswith("nginxinc/")}
-    assert len(ours) == 7
-    assert all(image.startswith("registry/") and image.endswith(":commit") for image in ours)
+    assert len(images) == 7
+    assert all(image.startswith("registry/") and image.endswith(":commit") for image in images)
 
 
 def test_the_pretend_payer_is_not_in_production(deployed):

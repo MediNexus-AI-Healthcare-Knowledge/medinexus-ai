@@ -121,7 +121,7 @@ services:
     restart: unless-stopped
 
   gateway:
-    image: nginxinc/nginx-unprivileged:1.28-alpine
+    image: nginxinc/nginx-unprivileged:1.30-alpine-slim
     restart: unless-stopped
     # Reachable from this computer only, because development sign-in has no passwords.
     ports: ["127.0.0.1:8080:8080"]

@@ -3,10 +3,13 @@ import logging
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 
 from medinexus_shared.logging import mask_identifiers
 from medinexus_shared.logging.setup import JsonFormatter
 from medinexus_shared.utilities.app import create_service_app
+from medinexus_shared.utilities.database import create_session_factory
 from medinexus_shared.utilities.settings import BaseServiceSettings
 
 
@@ -68,3 +71,9 @@ def test_log_output_is_json_with_identifiers_masked():
 @pytest.mark.parametrize("text", ["within 15 minutes", "2026-01-01", "score below 85 percent", "version 1.2.3"])
 def test_ordinary_text_is_not_masked(text):
     assert mask_identifiers(text) == text
+
+
+def test_database_errors_never_hold_the_values():
+    with create_session_factory("sqlite://")() as session, pytest.raises(OperationalError) as error:
+        session.execute(text("select :value from missing"), {"value": "Private question"})
+    assert "Private question" not in str(error.value)

@@ -1,0 +1,19 @@
+# Settings for gitleaks, which looks for secrets in the code and its history.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The public default key of Azurite, the local stand-in for Azure Storage. It opens nothing in Azure."
+regexes = ['''Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==''']
+
+[[allowlists]]
+description = "IDs of Azure's built-in roles, which are the same for everyone"
+paths = ['''infrastructure/azure/modules/.*\.bicep''']
+regexes = ['''^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$''']
+condition = "AND"
+
+[[allowlists]]
+description = "An empty setting. The rule reads the next line as its value"
+paths = ['''\.env\.example$''']
+regexes = ['''^[A-Z_]+=''']
+condition = "AND"

@@ -7,7 +7,8 @@ WORKDIR /service
 COPY services/knowledge-service/requirements.txt ./
 RUN pip install -r requirements.txt
 COPY shared /tmp/shared
-RUN pip install --no-deps /tmp/shared && rm -rf /tmp/shared
+# pip isn't needed to run the service, and brings its own copies of libraries that need security updates.
+RUN pip install --no-deps /tmp/shared && rm -rf /tmp/shared && pip uninstall --yes pip
 
 RUN useradd --create-home --uid 10001 app && install -d -o app -g app /service/data
 COPY services/knowledge-service/app ./app

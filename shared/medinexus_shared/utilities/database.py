@@ -29,14 +29,18 @@ def utcnow() -> datetime:
 
 
 def create_session_factory(url: str) -> sessionmaker[Session]:
+    # Without this, a database error would put what the user typed into the log.
+    options = {"hide_parameters": True}
     if url.startswith("sqlite"):
         # For unit tests (in memory) and scripts/run_local.py (a file). SQLite has no schemas, so the prefix is dropped.
         options = {"poolclass": StaticPool} if url == "sqlite://" else {}
-        engine = create_engine(url, connect_args={"check_same_thread": False, "timeout": 15}, **options)
+        engine = create_engine(
+            url, connect_args={"check_same_thread": False, "timeout": 15}, **options, hide_parameters=True
+        )
         schemas = {name: None for name in ("identity", "documents", "chat", "workflow", "audit")}
         engine = engine.execution_options(schema_translate_map=schemas)
     else:
-        engine = create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=10)
+        engine = create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=10, **options)
     return sessionmaker(engine, expire_on_commit=False)
 
 

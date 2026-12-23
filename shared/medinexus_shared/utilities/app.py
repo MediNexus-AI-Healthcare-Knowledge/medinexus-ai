@@ -17,6 +17,7 @@ from prometheus_client import (
     ProcessCollector,
     generate_latest,
 )
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException
 
 from ..logging import configure_logging, get_correlation_id
@@ -90,6 +91,11 @@ def create_service_app(
         # The rejected input is left out, because it can hold personal data.
         details = [{"field": ".".join(str(p) for p in e["loc"]), "problem": e["msg"]} for e in exc.errors()]
         return _error(422, "invalid_request", "Some of the information isn't valid.", details)
+
+    @app.exception_handler(DataError)
+    async def handle_unstorable_text(_: Request, __: DataError):
+        # For example a null character, which PostgreSQL can't hold.
+        return _error(422, "invalid_request", "The text contains characters that can't be used.")
 
     @app.exception_handler(HTTPException)
     async def handle_http_error(_: Request, exc: HTTPException):
