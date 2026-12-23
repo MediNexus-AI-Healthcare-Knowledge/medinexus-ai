@@ -81,7 +81,7 @@ Neither adds a service or a database connection.
 | Admin Dashboard | `/admin` | Reviewer | Identity, Audit |
 | Monitoring & Evaluation Dashboard | `/monitoring` | Reviewer | Audit, Agent Orchestration, readiness of all |
 
-Document Upload is a form on the Documents page, so nine addresses cover the ten pages. The gateway passes
+Document Upload is a form on the Documents page, so those two pages share an address. The gateway passes
 `/api/v1/health/<service>` to each service's readiness check, so no service has to call the others for it.
 
 ## Azure services and local adapters
