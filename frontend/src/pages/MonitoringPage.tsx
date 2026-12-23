@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { authorization } from "../api/client";
 import type { ActivitySummary } from "../api/types";
 import { Bars } from "../components/Bars";
 import { DailyChart } from "../components/DailyChart";
@@ -109,7 +110,8 @@ function ServiceHealth() {
   const check = useCallback(() => {
     for (const service of Object.keys(SERVICES)) {
       // A service that isn't ready answers with 503 and says why, so this doesn't treat it as an error.
-      fetch(`/api/v1/health/${service}`, { signal: AbortSignal.timeout(15_000) })
+      authorization()
+        .then((headers) => fetch(`/api/v1/health/${service}`, { headers, signal: AbortSignal.timeout(15_000) }))
         .then((response) => response.json() as Promise<Health>)
         .catch((): Health => ({ status: "unreachable", dependencies: {} }))
         .then((result) => setHealth((current) => ({ ...current, [service]: result })));

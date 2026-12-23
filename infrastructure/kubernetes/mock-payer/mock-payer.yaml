@@ -15,7 +15,7 @@ spec:
     matchLabels: { app.kubernetes.io/name: mock-payer }
   template:
     metadata:
-      labels: { app.kubernetes.io/name: mock-payer }
+      labels: { app.kubernetes.io/name: mock-payer, azure.workload.identity/use: "true" }
     spec:
       # The same settings and identity as the workflow service, because both need the same payer key.
       serviceAccountName: workflow-service

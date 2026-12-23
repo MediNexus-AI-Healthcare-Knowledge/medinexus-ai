@@ -31,11 +31,14 @@ export function setSignedOutHandler(handler: () => void) {
   onSignedOut = handler;
 }
 
+export async function authorization(): Promise<Record<string, string>> {
+  const current = await tokenSource();
+  return current ? { Authorization: `Bearer ${current}` } : {};
+}
+
 async function send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
-  const headers: Record<string, string> = {};
-  // The page needs these before it knows who the user is.
-  const current = path.startsWith("/auth/") ? null : await tokenSource();
-  if (current) headers.Authorization = `Bearer ${current}`;
+  // The page needs the sign-in settings before it knows who the user is.
+  const headers = path.startsWith("/auth/") ? {} : await authorization();
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 

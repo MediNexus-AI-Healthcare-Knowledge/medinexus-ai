@@ -1,0 +1,33 @@
+<policies>
+  <inbound>
+    <base />
+    <rate-limit-by-key calls="1200" renewal-period="60" counter-key="@(context.Request.IpAddress)" />
+    <!-- The page itself and the sign-in settings are needed before anyone has signed in. -->
+    <choose>
+      <when condition="@(context.Request.Url.Path.TrimStart('/').StartsWith(&quot;api/&quot;, StringComparison.OrdinalIgnoreCase) &amp;&amp; !context.Request.Url.Path.TrimStart('/').Equals(&quot;api/v1/auth/config&quot;, StringComparison.OrdinalIgnoreCase))">
+        <!-- A first check. Every service checks the token again, with the roles. -->
+        <validate-azure-ad-token tenant-id="{{tenant-id}}" failed-validation-httpcode="401">
+          <audiences>
+            <audience>{{client-id}}</audience>
+          </audiences>
+        </validate-azure-ad-token>
+      </when>
+    </choose>
+    <set-header name="X-Forwarded-For" exists-action="override">
+      <value>@(context.Request.IpAddress)</value>
+    </set-header>
+  </inbound>
+  <backend>
+    <!-- Without buffering, so that the progress of an answer arrives while it is written. -->
+    <forward-request timeout="230" buffer-response="false" />
+  </backend>
+  <outbound>
+    <base />
+    <set-header name="Strict-Transport-Security" exists-action="override">
+      <value>max-age=31536000</value>
+    </set-header>
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>

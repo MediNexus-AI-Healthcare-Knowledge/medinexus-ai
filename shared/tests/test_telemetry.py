@@ -1,5 +1,6 @@
 import json
 import logging
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -103,3 +104,20 @@ def test_key_vault_fills_missing_secrets_only(monkeypatch):
 def test_key_vault_is_not_used_by_default(monkeypatch):
     monkeypatch.setattr(key_vault, "read_secrets", lambda *_: pytest.fail("not expected"))
     BaseServiceSettings(_env_file=None)
+
+
+def test_key_vault_treats_a_forbidden_secret_as_absent(monkeypatch):
+    from azure.core.exceptions import HttpResponseError
+    from azure.keyvault.secrets import SecretClient
+
+    def get_secret(_, name):
+        if name == "mine":
+            return SimpleNamespace(value="secret")
+        error = HttpResponseError("no")
+        error.status_code = 403 if name == "other" else 500
+        raise error
+
+    monkeypatch.setattr(SecretClient, "get_secret", get_secret)
+    assert key_vault.read_secrets("https://vault.example", {"a": "mine", "b": "other"}) == {"a": "secret"}
+    with pytest.raises(HttpResponseError):
+        key_vault.read_secrets("https://vault.example", {"c": "broken"})

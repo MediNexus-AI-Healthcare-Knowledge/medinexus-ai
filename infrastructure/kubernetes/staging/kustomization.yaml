@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: medinexus
+resources: [../azure]
+components: [../mock-payer]
+images:
+  - { name: workflow-service, newName: '{{registry}}/workflow-service', newTag: '{{tag}}' }
+configMapGenerator:
+  - name: common
+    behavior: merge
+    literals: [ENVIRONMENT=staging]

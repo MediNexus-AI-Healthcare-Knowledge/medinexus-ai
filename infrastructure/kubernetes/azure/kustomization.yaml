@@ -1,0 +1,110 @@
+# What staging and production share. scripts/render_kubernetes.py fills in {{...}} from the outputs of
+# infrastructure/azure/main.bicep. Secrets are not here: each service reads its own from Key Vault when it starts.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: medinexus
+resources: [../base]
+images:
+  - { name: identity-service, newName: '{{registry}}/identity-service', newTag: '{{tag}}' }
+  - { name: agent-orchestration-service, newName: '{{registry}}/agent-orchestration-service', newTag: '{{tag}}' }
+  - { name: knowledge-service, newName: '{{registry}}/knowledge-service', newTag: '{{tag}}' }
+  - { name: document-service, newName: '{{registry}}/document-service', newTag: '{{tag}}' }
+  - { name: workflow-service, newName: '{{registry}}/workflow-service', newTag: '{{tag}}' }
+  - { name: audit-evaluation-service, newName: '{{registry}}/audit-evaluation-service', newTag: '{{tag}}' }
+  - { name: frontend, newName: '{{registry}}/frontend', newTag: '{{tag}}' }
+configMapGenerator:
+  - name: common
+    behavior: merge
+    literals:
+      - AUTH_MODE=entra
+      - AUTH_ISSUER=https://login.microsoftonline.com/{{tenantId}}/v2.0
+      - AUTH_AUDIENCE={{entraClientId}}
+      - AUTH_JWKS_URL=https://login.microsoftonline.com/{{tenantId}}/discovery/v2.0/keys
+      - SERVICE_TOKEN_AUDIENCE=api://{{entraClientId}}
+      - EVENT_BUS=servicebus
+      - SERVICEBUS_NAMESPACE={{serviceBusNamespace}}
+      - KEY_VAULT_URL={{keyVaultUrl}}
+  - name: identity-service
+    literals:
+      - KEY_VAULT_PREFIX=identity-service
+      - ENTRA_TENANT_ID={{tenantId}}
+      - ENTRA_CLIENT_ID={{entraClientId}}
+      - ENTRA_API_SCOPE=api://{{entraClientId}}/access_as_user
+  - name: agent-orchestration-service
+    literals:
+      - KEY_VAULT_PREFIX=agent-orchestration-service
+      - LLM_PROVIDER=azure
+      - LLM_BASE_URL={{modelUrl}}
+      - LLM_MODEL={{chatDeployment}}
+      - CONTENT_SAFETY_PROVIDER=azure
+      - CONTENT_SAFETY_ENDPOINT={{contentSafetyUrl}}
+  - name: knowledge-service
+    literals:
+      - KEY_VAULT_PREFIX=knowledge-service
+      - EMBEDDING_PROVIDER=azure
+      - EMBEDDING_BASE_URL={{modelUrl}}
+      - EMBEDDING_MODEL={{embeddingDeployment}}
+      - SEARCH_PROVIDER=azure
+      - SEARCH_ENDPOINT={{searchUrl}}
+  - name: document-service
+    literals:
+      - KEY_VAULT_PREFIX=document-service
+      - STORAGE_PROVIDER=azure
+      - STORAGE_ACCOUNT_URL={{storageUrl}}
+      - EXTRACTION_PROVIDER=azure
+      - DOCUMENT_INTELLIGENCE_ENDPOINT={{documentIntelligenceUrl}}
+  - name: workflow-service
+    literals:
+      - KEY_VAULT_PREFIX=workflow-service
+      - PAYER_URL=http://mock-payer:8010
+  - name: audit-evaluation-service
+    literals:
+      - KEY_VAULT_PREFIX=audit-evaluation-service
+      - JUDGE_PROVIDER=azure
+      - JUDGE_BASE_URL={{modelUrl}}
+      - JUDGE_MODEL={{chatDeployment}}
+      - JUDGE_EMBEDDING_MODEL={{embeddingDeployment}}
+patches:
+  # Lets the pods of a service sign in to Azure with the service's own identity.
+  - target: { kind: Deployment, labelSelector: medinexus/kind=service }
+    patch: |
+      - { op: add, path: /spec/template/metadata/labels/azure.workload.identity~1use, value: "true" }
+  - target: { kind: ServiceAccount, name: identity-service }
+    patch: |
+      - { op: add, path: /metadata/annotations, value: { azure.workload.identity/client-id: "{{identityClientId}}" } }
+  - target: { kind: ServiceAccount, name: agent-orchestration-service }
+    patch: |
+      - { op: add, path: /metadata/annotations, value: { azure.workload.identity/client-id: "{{agentOrchestrationClientId}}" } }
+  - target: { kind: ServiceAccount, name: knowledge-service }
+    patch: |
+      - { op: add, path: /metadata/annotations, value: { azure.workload.identity/client-id: "{{knowledgeClientId}}" } }
+  - target: { kind: ServiceAccount, name: document-service }
+    patch: |
+      - { op: add, path: /metadata/annotations, value: { azure.workload.identity/client-id: "{{documentClientId}}" } }
+  - target: { kind: ServiceAccount, name: workflow-service }
+    patch: |
+      - { op: add, path: /metadata/annotations, value: { azure.workload.identity/client-id: "{{workflowClientId}}" } }
+  - target: { kind: ServiceAccount, name: audit-evaluation-service }
+    patch: |
+      - { op: add, path: /metadata/annotations, value: { azure.workload.identity/client-id: "{{auditEvaluationClientId}}" } }
+  # An address inside the network only. API Management is the public one.
+  - target: { kind: Service, name: gateway }
+    patch: |
+      - { op: add, path: /spec/type, value: LoadBalancer }
+      - op: add
+        path: /metadata/annotations
+        value:
+          service.beta.kubernetes.io/azure-load-balancer-internal: "true"
+          service.beta.kubernetes.io/azure-load-balancer-ipv4: "{{gatewayAddress}}"
+  # Requests come from API Management, through the cluster's own network.
+  - target: { kind: Deployment, name: gateway }
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: gateway }
+      spec:
+        template:
+          spec:
+            containers:
+              - name: nginx
+                env: [{ name: TRUSTED_PROXIES, value: 10.20.0.0/16 }]

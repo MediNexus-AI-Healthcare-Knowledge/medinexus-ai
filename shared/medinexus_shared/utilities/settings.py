@@ -54,4 +54,7 @@ class BaseServiceSettings(BaseSettings):
                 raise ValueError("AUTH_MODE=dev is for local use only. Set AUTH_MODE=entra.")
             if self.event_bus != "servicebus":
                 raise ValueError("EVENT_BUS must be 'servicebus' when deployed.")
+            database = getattr(self, "database_url", None)
+            if database and not database.get_secret_value().startswith("postgresql"):
+                raise ValueError("DATABASE_URL must be a PostgreSQL address when deployed.")
         return self

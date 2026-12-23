@@ -4,10 +4,13 @@ Only settings that hold a secret are read. DATABASE_URL of the workflow service 
 "workflow-service-database-url". A value that is set in the environment wins.
 """
 
+import logging
 from typing import Any
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
+
+logger = logging.getLogger(__name__)
 
 
 class KeyVaultSource(PydanticBaseSettingsSource):
@@ -36,7 +39,7 @@ class KeyVaultSource(PydanticBaseSettingsSource):
 
 
 def read_secrets(url: str, names: dict[str, str]) -> dict[str, str]:
-    from azure.core.exceptions import ResourceNotFoundError
+    from azure.core.exceptions import HttpResponseError, ResourceNotFoundError
     from azure.identity import DefaultAzureCredential
     from azure.keyvault.secrets import SecretClient
 
@@ -47,4 +50,9 @@ def read_secrets(url: str, names: dict[str, str]) -> dict[str, str]:
                 found[setting] = client.get_secret(secret).value
             except ResourceNotFoundError:
                 continue  # Optional secrets need not exist. Required ones are checked by the settings themselves.
+            except HttpResponseError as error:
+                # A service may read only its own secrets, so Key Vault also refuses those that don't exist.
+                if error.status_code != 403:
+                    raise
+                logger.info("secret not available", extra={"secret": secret})
     return found
