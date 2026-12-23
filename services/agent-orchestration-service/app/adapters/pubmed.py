@@ -17,6 +17,7 @@ from medinexus_shared.schemas import ApiError, SearchHit
 
 logger = logging.getLogger(__name__)
 MAX_ABSTRACT = 4000
+ATTEMPTS = 3
 MONTHS = {
     m: i for i, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], 1)
 }
@@ -32,9 +33,16 @@ class Passage(SearchHit):
 
 class PubMedClient:
     def __init__(
-        self, base_url: str, api_key: SecretStr | None, max_results: int, transport: httpx.BaseTransport | None = None
+        self,
+        base_url: str,
+        api_key: SecretStr | None,
+        max_results: int,
+        transport: httpx.BaseTransport | None = None,
+        retry_wait: float = 1.0,
     ):
-        self._http = httpx.Client(base_url=base_url, timeout=20, transport=transport or httpx.HTTPTransport(retries=2))
+        # Without an own transport, httpx uses the network proxy that the computer is set up with.
+        self._http = httpx.Client(base_url=base_url, timeout=20, transport=transport)
+        self._retry_wait = retry_wait
         self._key = api_key
         self._max_results = max_results
         # NCBI allows 3 requests per second without a key and 10 with one.
@@ -54,17 +62,26 @@ class PubMedClient:
         params |= {"db": "pubmed", "tool": "medinexus"}
         if self._key:
             params["api_key"] = self._key.get_secret_value()
-        with self._lock:
-            time.sleep(max(0.0, self._last + self._gap - time.monotonic()))
-            self._last = time.monotonic()
-        try:
-            response = self._http.get(path, params=params)
-            response.raise_for_status()
-        except httpx.HTTPError as exc:
-            # The address in the message can hold the API key, so only the kind of error is logged.
-            logger.error("PubMed call failed", extra={"reason": type(exc).__name__})
-            raise ApiError(503, "pubmed_unavailable", "PubMed can't be reached right now. Try again soon.") from exc
-        return response
+        for attempt in range(1, ATTEMPTS + 1):
+            with self._lock:
+                time.sleep(max(0.0, self._last + self._gap - time.monotonic()))
+                self._last = time.monotonic()
+            # The address in an error message can hold the API key, so only the kind of error is logged.
+            try:
+                response = self._http.get(path, params=params)
+            except httpx.TransportError as exc:
+                reason = type(exc).__name__
+            else:
+                if response.is_success:
+                    return response
+                reason = f"HTTP {response.status_code}"
+                if response.status_code != 429 and response.status_code < 500:
+                    break
+            if attempt < ATTEMPTS:
+                # NCBI counts requests per address, so other programs on the same network can use up the limit.
+                time.sleep(self._retry_wait * attempt)
+        logger.error("PubMed call failed", extra={"reason": reason})
+        raise ApiError(503, "pubmed_unavailable", "PubMed can't be reached right now. Try again soon.")
 
     def close(self) -> None:
         self._http.close()

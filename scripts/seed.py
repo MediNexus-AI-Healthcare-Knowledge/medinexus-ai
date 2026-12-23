@@ -50,7 +50,7 @@ NEW_VERSION = ("sepsis-sop-v2.pdf", "2026-01-01")
 
 class Session:
     def __init__(self, base_url: str, username: str):
-        self.http = httpx.Client(base_url=f"{base_url}/api/v1", timeout=30)
+        self.http = httpx.Client(base_url=f"{base_url}/api/v1", timeout=30, trust_env=False)
         token = self.call("POST", "/auth/dev-login", json={"username": username})["access_token"]
         self.http.headers["Authorization"] = f"Bearer {token}"
 

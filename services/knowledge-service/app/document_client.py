@@ -7,7 +7,7 @@ from medinexus_shared.utilities.http import outgoing_headers
 
 class DocumentClient:
     def __init__(self, base_url: str, tokens: ServiceTokenProvider):
-        self._http = httpx.Client(base_url=f"{base_url}/api/v1/documents", timeout=30)
+        self._http = httpx.Client(base_url=f"{base_url}/api/v1/documents", timeout=30, trust_env=False)
         self._tokens = tokens
 
     def content(self, document_id: str, version_id: str) -> DocumentContent:

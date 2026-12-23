@@ -72,7 +72,7 @@ class AzureContentSafety:
             base_url=f"{settings.content_safety_endpoint.rstrip('/')}/contentsafety",
             params={"api-version": self.API_VERSION},
             timeout=15,
-            transport=transport or httpx.HTTPTransport(retries=2),
+            transport=transport,
         )
 
     def _post(self, path: str, body: dict) -> dict:

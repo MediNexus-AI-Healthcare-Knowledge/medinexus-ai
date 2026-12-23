@@ -14,7 +14,7 @@ React frontend, and is designed for Azure.
 - Find a document and its status, or search PubMed for research.
 
 This runs entirely on your computer, with or without Docker. The Azure integrations are written but have not been run
-against real Azure resources, and the PubMed search has been tested only against a stand-in.
+against real Azure resources.
 [docs/ROADMAP.md](docs/ROADMAP.md) lists what is done and what is pending.
 
 ## Start it

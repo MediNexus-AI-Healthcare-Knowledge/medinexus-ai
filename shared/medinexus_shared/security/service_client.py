@@ -24,7 +24,7 @@ class DevServiceTokenProvider:
     def token(self) -> str:
         with self._lock:
             if time.monotonic() >= self._expires:
-                response = httpx.post(self._url, json=self._body, timeout=10)
+                response = httpx.post(self._url, json=self._body, timeout=10, trust_env=False)
                 response.raise_for_status()
                 body = response.json()
                 self._token = body["access_token"]

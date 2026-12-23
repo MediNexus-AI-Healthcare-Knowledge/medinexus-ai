@@ -60,7 +60,8 @@ class ExtractiveModel:
     _RULES: ClassVar = [
         (
             Intent.RESEARCH,
-            r"\b(?:pubmed|published|clinical trials?|studies|study|research evidence|meta-analys[ie]s)\b",
+            r"\b(?:pubmed|published|clinical trials?|studies|study|research (?:evidence|papers?|articles?)"
+            r"|medical literature|(?:research|literature|evidence) (?:says?|shows?|suggests?)|meta-analys[ie]s)\b",
         ),
         (
             Intent.CLAIMS,

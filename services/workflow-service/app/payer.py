@@ -21,7 +21,7 @@ class PayerClient:
     """Talks to the payer over HTTP. Only the mock payer exists today."""
 
     def __init__(self, base_url: str, api_key: SecretStr, transport: httpx.BaseTransport | None = None):
-        self._http = httpx.Client(base_url=f"{base_url}/payer/v1", timeout=10, transport=transport)
+        self._http = httpx.Client(base_url=f"{base_url}/payer/v1", timeout=10, transport=transport, trust_env=False)
         self._key = api_key
 
     def submit(self, kind: str, body: dict, idempotency_key: str) -> PayerReply:

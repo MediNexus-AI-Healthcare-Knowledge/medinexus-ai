@@ -8,7 +8,7 @@ Updated 2026-12-23. This is the record of what is done and what is pending.
 | 2 | Monorepo, services, Docker Compose, PostgreSQL, Redis, React app | Done |
 | 3 | Core services | Done, except evaluation (Phase 7) |
 | 4 | RAG | Done with local adapters. Azure adapters written, not run against Azure |
-| 5 | Agents | All seven agents and the mock payer done. PubMed tested only against a stand-in |
+| 5 | Agents | All seven agents and the mock payer done. |
 | 6 | Frontend | Login, assistant with history, documents and approvals done. Five pages pending |
 | 7 | Security and observability | Roles, token checks, rate limits, masked logs, correlation IDs and metrics done. The rest pending |
 | 8 | Testing and deployment | Unit and end-to-end tests and Docker done. CI/CD, security tests and Azure pending |
@@ -19,7 +19,7 @@ Updated 2026-12-23. This is the record of what is done and what is pending.
 |---|---|---|---|
 | M1 | Upload, approve, ask, verify, cite | `tests/e2e/test_application.py` passes on the running application | **Done, with local adapters** |
 | M2 | The same on Azure AI services | The same tests pass with the Azure providers | Needs Azure resources |
-| M3 | All seven agents and the mock payer | Routing tests for each agent, and a claim and an authorization tracked end to end | **Done, except a run against real PubMed** |
+| M3 | All seven agents and the mock payer | Routing tests for each agent, and a claim and an authorization tracked end to end | **Done** |
 | M4 | All ten pages | Browser tests for each role | Next |
 | M5 | Entra ID, Key Vault, Langfuse, OpenTelemetry, Prometheus, Grafana, ELK, RAGAS | One request followed across services, and evaluation scores recorded | Pending |
 | M6 | CI/CD and AKS | A merge reaches staging, and production after approval | Pending |

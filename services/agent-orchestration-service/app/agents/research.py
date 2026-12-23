@@ -10,6 +10,8 @@ from .state import AgentState
 
 NOT_POLICY = "This comes from published research abstracts. It is not your organization's approved policy."
 MAX_WORDS = 6
+# A capitalized word after one of these is probably a person's name.
+PERSON = re.compile(r"\b((?i:patient|member|mr|mrs|ms|miss|dr|named|called)\b\.?)(?:\s+[A-Z][\w'-]+){1,3}")
 
 
 class ResearchAgent(EvidenceAgent):
@@ -28,8 +30,12 @@ class ResearchAgent(EvidenceAgent):
 
 
 def search_words(question: str) -> list[str]:
-    """Reduces a question to topic words, without numbers or identifiers, because these words leave the organization."""
+    """Reduces a question to topic words, because these words leave the organization.
+
+    Numbers and identifiers are removed. Names are removed only where the wording shows that they are names.
+    """
     text = re.sub(r"\[[a-z-]+\]", " ", mask_identifiers(question))
+    text = PERSON.sub(r"\1", text)
     words = re.findall(r"\b[A-Za-z][A-Za-z-]{2,}\b", text)
     topic = [w.lower() for w in words if w.lower() not in STOP_WORDS | REQUEST_WORDS]
     return list(dict.fromkeys(topic))[:MAX_WORDS]

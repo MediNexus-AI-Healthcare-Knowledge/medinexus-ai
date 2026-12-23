@@ -26,7 +26,7 @@ containers, or the version without Docker. They add documents called "E2E visiti
 
 - **Azure.** Request building for AI Search, Content Safety and the model API is tested with stand-ins. Document
   Intelligence, Service Bus and managed identity have no tests yet. All need a run against real resources.
-- **PubMed itself.** The client is tested with recorded-style replies, not against the live service.
+- **PubMed itself.** The tests use a stand-in. The live service was checked by hand on 2026-12-23.
 - **Windows.** All tests ran on Linux.
 - **Answer quality with a real language model.** RAGAS evaluation comes in Phase 7.
 - **Load.** No performance tests exist yet.

@@ -109,7 +109,8 @@ def service_for(path: str) -> str | None:
     return ROUTES.get(parts[2])
 
 
-client = httpx.AsyncClient(timeout=300)
+# The services are on this computer, so a network proxy must not be used to reach them.
+client = httpx.AsyncClient(timeout=300, trust_env=False)
 
 
 async def gateway(request: Request) -> Response:
@@ -175,7 +176,7 @@ def wait_until_ready(processes: dict[str, subprocess.Popen]) -> None:
             if processes[name].poll() is not None or time.monotonic() > deadline:
                 raise SystemExit(f"{name} didn't start. Read {DATA / name / 'service.log'}")
             try:
-                if httpx.get(f"http://127.0.0.1:{port}/health/ready", timeout=3).is_success:
+                if httpx.get(f"http://127.0.0.1:{port}/health/ready", timeout=3, trust_env=False).is_success:
                     break
             except httpx.HTTPError:
                 pass

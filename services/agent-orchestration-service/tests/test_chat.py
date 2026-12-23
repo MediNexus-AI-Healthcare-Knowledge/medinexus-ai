@@ -163,6 +163,7 @@ def test_policy_questions_reach_the_knowledge_agent(question):
         ("List my claims", Intent.CLAIMS),
         ("Submit a prior authorization request for an MRI", Intent.AUTHORIZATION),
         ("Find published studies on sepsis screening", Intent.RESEARCH),
+        ("What does research say about hand hygiene?", Intent.RESEARCH),
         ("Which documents cover hand hygiene?", Intent.DOCUMENT),
     ],
 )

@@ -116,7 +116,7 @@ PUBMED_XML = b"""<?xml version="1.0"?>
 
 
 def pubmed(respond, key=None):
-    return PubMedClient("https://pubmed.test/eutils", key, 5, httpx.MockTransport(respond))
+    return PubMedClient("https://pubmed.test/eutils", key, 5, httpx.MockTransport(respond), retry_wait=0)
 
 
 def test_pubmed_search_and_parsing():
@@ -143,6 +143,18 @@ def test_pubmed_without_results_and_outage():
         pubmed(lambda r: httpx.Response(500), SecretStr("private-key")).search(["x"])
     assert error.value.code == "pubmed_unavailable"
     assert "private-key" not in str(error.value)
+
+
+def test_pubmed_tries_again_when_the_request_limit_is_reached():
+    replies = [httpx.Response(429), httpx.Response(200, json={"esearchresult": {"idlist": []}})]
+    assert pubmed(lambda r: replies.pop(0)).search(["x"]) == []
+    assert replies == []
+
+
+def test_pubmed_does_not_repeat_a_wrong_request():
+    replies = [httpx.Response(400)]
+    with pytest.raises(ApiError):
+        pubmed(lambda r: replies.pop(0)).search(["x"])
 
 
 @pytest.mark.parametrize(("status", "code"), [(403, "forbidden"), (500, "workflow_unavailable")])

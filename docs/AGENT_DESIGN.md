@@ -50,7 +50,8 @@ Service applies its own role checks: claims staff can't open authorization reque
 
 ## Research
 
-PubMed receives only topic words from the question. Names, identifiers and numbers are removed first. Research answers
+PubMed receives only topic words from the question. Numbers and identifiers are removed first. Names are removed only
+where the wording shows them, such as after "patient" or "Dr", so staff must not type them. Research answers
 are labelled as published research, not institutional policy, and the two are never mixed in one answer. An abstract is
 not the full article, and the answer links to each one.
 
