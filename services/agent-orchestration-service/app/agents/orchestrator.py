@@ -16,14 +16,12 @@ _PATIENT_DECISION = re.compile(
     re.IGNORECASE,
 )
 
-NOT_AVAILABLE = {
-    Intent.DOCUMENT: "Finding documents from the chat isn't available yet. Use the Documents page instead.",
-    Intent.RESEARCH: "Searching published research isn't available yet. I can answer from approved internal documents.",
-    Intent.CLAIMS: "Working on a claim isn't available yet. I can answer questions about claims policy.",
-    Intent.AUTHORIZATION: (
-        "Working on a prior authorization request isn't available yet. "
-        "I can answer questions about prior authorization policy."
-    ),
+AGENTS = {
+    Intent.KNOWLEDGE: "knowledge",
+    Intent.DOCUMENT: "document",
+    Intent.RESEARCH: "research",
+    Intent.CLAIMS: "claims",
+    Intent.AUTHORIZATION: "authorization",
 }
 NEEDS_PROFESSIONAL = (
     "I can't diagnose, prescribe or decide treatment for a patient. A qualified clinician needs to make that decision. "
@@ -47,10 +45,8 @@ class OrchestratorAgent:
         update: AgentState = {"intent": intent, "standalone_question": standalone}
         if intent == Intent.CLINICAL_DECISION:
             update |= {"outcome": Outcome.NEEDS_PROFESSIONAL, "answer": NEEDS_PROFESSIONAL}
-        elif intent in NOT_AVAILABLE:
-            update |= {"outcome": Outcome.NOT_AVAILABLE, "answer": NOT_AVAILABLE[intent]}
         return update
 
     @staticmethod
     def route(state: AgentState) -> str:
-        return "finalize" if "outcome" in state else "knowledge"
+        return "finalize" if "outcome" in state else AGENTS[state["intent"]]

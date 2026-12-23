@@ -123,6 +123,32 @@ STOP_WORDS = set(
         "requires",
     ]
 )
+# Words that describe a request for research rather than its topic.
+REQUEST_WORDS = set(
+    [
+        "abstract",
+        "abstracts",
+        "article",
+        "articles",
+        "evidence",
+        "find",
+        "literature",
+        "paper",
+        "papers",
+        "published",
+        "pubmed",
+        "recent",
+        "research",
+        "say",
+        "says",
+        "search",
+        "show",
+        "studies",
+        "study",
+        "summarize",
+        "summary",
+    ]
+)
 CITATION = re.compile(r"\[(\d{1,2})\]")
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 _NUMBER_WORDS = {

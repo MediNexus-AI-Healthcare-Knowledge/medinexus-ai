@@ -7,7 +7,7 @@ import { ErrorNotice } from "../components/Notice";
 const EXAMPLES = [
   "When must the rapid response team be called after a positive sepsis screen?",
   "Is prior authorization required for an outpatient MRI?",
-  "How long should I rub my hands with alcohol hand rub?",
+  "Which documents cover hand hygiene?",
 ];
 
 export function AssistantPage() {
@@ -64,6 +64,7 @@ export function AssistantPage() {
       generated_by: null,
       citations: null,
       notices: null,
+      actions: null,
       trace: null,
     };
     setMessages((current) => [...current, pending]);

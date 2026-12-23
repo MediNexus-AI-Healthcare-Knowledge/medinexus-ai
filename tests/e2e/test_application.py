@@ -1,4 +1,4 @@
-"""The first milestone on the running application, through the gateway.
+"""The main paths through the running application, through the gateway.
 
 Start the application first, then run: pytest tests/e2e
 Each run uploads documents with a unique code word, so it can run again without a clean database.
@@ -8,6 +8,7 @@ import json
 import os
 import time
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -167,6 +168,56 @@ def test_reviewer_cannot_approve_an_own_upload(manager, reviewer, word):
     assert state(manager, document, version)["approval_status"] == "draft"
 
 
+def case_answer(user, question):
+    answer = user.ask(question)
+    message = answer["message"]
+    assert message["outcome"] == "completed", message
+    return answer["conversation_id"], message["actions"][0]["case_id"], message
+
+
+def test_claim_from_chat_to_payer_decision():
+    claims = User("claims")
+    date = (datetime.now(UTC) - timedelta(days=10)).date()
+    question = f"Start a claim for member TEST-1234, code 72148, for a lumbar spine MRI on {date}, $800"
+    _, case_id, message = case_answer(claims, question)
+    assert "Nothing has been sent" in message["content"]
+    assert claims.call("GET", f"/claims/{case_id}")["status"] == "draft"
+    User("nurse").call("GET", f"/claims/{case_id}", status=403)
+    case = claims.call("POST", f"/claims/{case_id}/submit")
+    assert case["status"] == "approved"
+    assert "approved by the payer" in claims.ask(f"What is the status of {case['number']}?")["message"]["content"]
+
+
+def test_authorization_decision_is_reported_in_the_conversation():
+    coordinator = User("authorization")
+    question = (
+        "Start a prior authorization for member TEST-1234, code 72148, for a lumbar spine MRI, "
+        "because back pain continues after six weeks of conservative treatment"
+    )
+    conversation, case_id, _ = case_answer(coordinator, question)
+    assert coordinator.call("POST", f"/authorizations/{case_id}/submit")["status"] == "pending"
+    case = coordinator.call("POST", f"/authorizations/{case_id}/refresh")
+    assert case["status"] == "approved"
+
+    def update():
+        last = coordinator.call("GET", f"/conversations/{conversation}")["messages"][-1]
+        return last if last["outcome"] == "update" else None
+
+    assert case["number"] in wait_for(update)["content"]
+
+
+def test_nurse_cannot_start_a_claim(nurse):
+    message = nurse.ask("Start a claim for member TEST-1234, code 72148, for an MRI on 2026-12-01, $800")["message"]
+    assert message["outcome"] == "not_permitted"
+
+
+def test_document_agent_hides_drafts(manager, nurse, word):
+    upload(manager, f"Text about {word}.", title=f"Rules of {word}")
+    question = f"Which documents cover {word}?"
+    assert word in manager.ask(question)["message"]["content"]
+    assert nurse.ask(question)["message"]["outcome"] == "not_found"
+
+
 @pytest.mark.parametrize(
     ("method", "path"),
     [
@@ -181,7 +232,9 @@ def test_internal_endpoints_are_closed_at_the_gateway(reviewer, method, path):
     assert "correlation_id" not in response.text  # The gateway answered, not a service.
 
 
-@pytest.mark.parametrize("path", ["/documents", "/conversations", "/approvals", "/audit-events", "/users/me"])
+@pytest.mark.parametrize(
+    "path", ["/documents", "/conversations", "/approvals", "/claims", "/authorizations", "/audit-events", "/users/me"]
+)
 def test_everything_needs_sign_in(path):
     response = httpx.get(f"{BASE_URL}/api/v1{path}")
     assert response.status_code == 401

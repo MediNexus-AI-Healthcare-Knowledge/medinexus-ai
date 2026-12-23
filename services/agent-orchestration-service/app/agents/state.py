@@ -3,7 +3,7 @@ from typing import Annotated, TypedDict
 
 from medinexus_shared.schemas import SearchHit
 
-from ..schemas import Citation, Intent, Outcome, TraceStep
+from ..schemas import Action, Citation, Intent, Outcome, TraceStep
 
 
 class AgentState(TypedDict, total=False):
@@ -19,6 +19,10 @@ class AgentState(TypedDict, total=False):
     attempts: int
     problems: list[str]
 
+    # Set by the Claims and Authorization agents. The policy answer is added below it.
+    case_answer: str
+    actions: list[Action]
+
     outcome: Outcome
     gap_reason: str
     answer: str
@@ -31,3 +35,4 @@ class AgentContext(TypedDict):
     """Passed beside the state, so the access token is never saved or traced."""
 
     user_token: str
+    conversation_id: str

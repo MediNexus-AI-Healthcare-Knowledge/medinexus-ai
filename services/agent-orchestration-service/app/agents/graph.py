@@ -1,17 +1,21 @@
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from .. import prompts
-from ..adapters import ContentSafety, KnowledgeClient, LanguageModel
+from ..adapters import ContentSafety, DocumentClient, KnowledgeClient, LanguageModel, PubMedClient, WorkflowClient
 from ..config import Settings
-from ..schemas import Outcome, TraceStep
+from ..schemas import Intent, Outcome, TraceStep
+from .documents import DocumentAgent
 from .knowledge import KnowledgeAgent
-from .orchestrator import OrchestratorAgent
+from .orchestrator import AGENTS, OrchestratorAgent
+from .research import ResearchAgent
 from .state import AgentContext, AgentState
 from .verification import VerificationAgent
+from .workflow import AUTHORIZATIONS, CLAIMS, WorkflowAgent
 
 BLOCKED = "I can't help with that request. Ask a question about a guideline, policy or procedure."
 INSUFFICIENT = {
@@ -19,40 +23,68 @@ INSUFFICIENT = {
     "documents_do_not_answer": "I found related documents, but they don't answer this question.",
     "answer_not_verified": "I found related documents, but I couldn't confirm an answer against them.",
 }
+NO_RESEARCH = "I couldn't find PubMed abstracts that answer this. Try fewer or more general words."
 INSUFFICIENT_NEXT_STEP = (
     " The question was recorded as a knowledge gap. Ask the responsible department if it is urgent."
 )
 
 
+@dataclass(frozen=True)
+class Tools:
+    """The systems that the agents can use."""
+
+    knowledge: KnowledgeClient
+    documents: DocumentClient
+    workflow: WorkflowClient
+    pubmed: PubMedClient
+
+    def close(self) -> None:
+        for tool in (self.knowledge, self.documents, self.workflow, self.pubmed):
+            tool.close()
+
+
 class AgentGraph:
-    def __init__(self, settings: Settings, model: LanguageModel, knowledge: KnowledgeClient, safety: ContentSafety):
+    def __init__(self, settings: Settings, model: LanguageModel, tools: Tools, safety: ContentSafety):
         self._safety = safety
         self.model_name = model.name
-        orchestrator = OrchestratorAgent(model)
-        knowledge_agent = KnowledgeAgent(knowledge, model, safety, settings.retrieval_top_k)
-        verification = VerificationAgent(model, settings.max_draft_attempts)
-
+        agents = {
+            "screening": (self._screen, _describe_screening),
+            "orchestrator": (OrchestratorAgent(model), _describe_routing),
+            "knowledge": (
+                KnowledgeAgent(tools.knowledge, model, safety, settings.retrieval_top_k),
+                _describe_retrieval,
+            ),
+            "research": (ResearchAgent(tools.pubmed, model, safety), _describe_retrieval),
+            "document": (DocumentAgent(tools.documents), _describe_documents),
+            "claims": (WorkflowAgent(CLAIMS, tools.workflow, model), _describe_case),
+            "authorization": (WorkflowAgent(AUTHORIZATIONS, tools.workflow, model), _describe_case),
+            "verification": (VerificationAgent(model, settings.max_draft_attempts), _describe_verification),
+            "finalize": (self._finalize, lambda state, update: ("Finished", {})),
+        }
         graph = StateGraph(AgentState, context_schema=AgentContext)
-        graph.add_node("screening", traced("screening", self._screen, _describe_screening))
-        graph.add_node("orchestrator", traced("orchestrator", orchestrator, _describe_routing))
-        graph.add_node("knowledge", traced("knowledge", knowledge_agent, _describe_retrieval))
-        graph.add_node("verification", traced("verification", verification, _describe_verification))
-        graph.add_node("finalize", traced("finalize", self._finalize, lambda state, update: ("Finished", {})))
+        for name, (node, describe) in agents.items():
+            graph.add_node(name, traced(name, node, describe))
         graph.add_edge(START, "screening")
-        graph.add_conditional_edges("screening", _after_screening, ["orchestrator", "finalize"])
-        graph.add_conditional_edges("orchestrator", OrchestratorAgent.route, ["knowledge", "finalize"])
-        graph.add_conditional_edges("knowledge", KnowledgeAgent.route, ["verification", "finalize"])
-        graph.add_conditional_edges("verification", VerificationAgent.route, ["knowledge", "finalize"])
+        graph.add_conditional_edges("screening", _next("orchestrator"), ["orchestrator", "finalize"])
+        graph.add_conditional_edges("orchestrator", OrchestratorAgent.route, [*AGENTS.values(), "finalize"])
+        for name in ("claims", "authorization"):
+            graph.add_conditional_edges(name, _next("knowledge"), ["knowledge", "finalize"])
+        for name in ("knowledge", "research"):
+            graph.add_conditional_edges(name, _next("verification"), ["verification", "finalize"])
+        graph.add_edge("document", "finalize")
+        graph.add_conditional_edges("verification", VerificationAgent.route, ["knowledge", "research", "finalize"])
         graph.add_edge("finalize", END)
         self._graph = graph.compile()
 
-    def run(self, question: str, history: list[dict], user_token: str) -> Iterator[tuple[TraceStep | None, AgentState]]:
+    def run(
+        self, question: str, history: list[dict], context: AgentContext
+    ) -> Iterator[tuple[TraceStep | None, AgentState]]:
         """Yields each step as it finishes, then the final state."""
         state: AgentState = {}
         steps_seen = 0
         for state in self._graph.stream(
             {"question": question, "history": history, "trace": []},
-            context={"user_token": user_token},
+            context=context,
             stream_mode="values",
         ):
             for step in state["trace"][steps_seen:]:
@@ -65,20 +97,33 @@ class AgentGraph:
         return {} if result.allowed else {"outcome": Outcome.BLOCKED, "answer": BLOCKED}
 
     def _finalize(self, state: AgentState) -> AgentState:
+        if "case_answer" in state:
+            return self._finalize_case(state)
         if state["outcome"] == Outcome.INSUFFICIENT_EVIDENCE:
+            if state["intent"] == Intent.RESEARCH:
+                return {"answer": NO_RESEARCH, "citations": [], "notices": []}
             return {"answer": INSUFFICIENT[state["gap_reason"]] + INSUFFICIENT_NEXT_STEP, "citations": []}
         if state["outcome"] == Outcome.ANSWERED and not self._safety.screen_answer(state["answer"]).allowed:
             return {"outcome": Outcome.BLOCKED, "answer": BLOCKED, "citations": [], "notices": []}
         return {}
 
+    def _finalize_case(self, state: AgentState) -> AgentState:
+        """The case exists either way. The policy answer is added only if it was verified."""
+        update: AgentState = {"outcome": Outcome.COMPLETED}
+        if state["outcome"] == Outcome.ANSWERED and self._safety.screen_answer(state["answer"]).allowed:
+            return update | {"answer": f"{state['case_answer']}\n\nApproved policy says: {state['answer']}"}
+        answer = f"{state['case_answer']}\n\nI found no approved policy about this that you can access."
+        return update | {"answer": answer, "citations": [], "notices": []}
 
-def _after_screening(state: AgentState) -> str:
-    return "finalize" if "outcome" in state else "orchestrator"
+
+def _next(agent: str) -> Callable[[AgentState], str]:
+    """Go to this agent, unless an outcome was already reached."""
+    return lambda state: "finalize" if "outcome" in state else agent
 
 
 def traced(agent: str, node: Callable, describe: Callable[[AgentState, AgentState], tuple[str, dict]]) -> Callable:
     """Adds the agent's name, decision and duration to the shared trace."""
-    needs_runtime = agent == "knowledge"
+    needs_runtime = agent in AGENTS.values()
 
     def run(state: AgentState, runtime: Runtime[AgentContext]) -> AgentState:
         started = time.perf_counter()
@@ -106,6 +151,16 @@ def _describe_retrieval(state: AgentState, update: AgentState) -> tuple[str, dic
         return "Rewrote the draft", {"attempt": update["attempts"]}
     details = {"passages": [{"chunk_id": p.chunk_id, "score": p.score} for p in update["passages"]]}
     return f"Found {len(update['passages'])} passages", details
+
+
+def _describe_documents(state: AgentState, update: AgentState) -> tuple[str, dict]:
+    return "Looked up documents", {}
+
+
+def _describe_case(state: AgentState, update: AgentState) -> tuple[str, dict]:
+    if "case_answer" in update:
+        return "Created a draft", {"number": update["actions"][0].number}
+    return "Checked the case", {"outcome": update["outcome"]}
 
 
 def _describe_verification(state: AgentState, update: AgentState) -> tuple[str, dict]:

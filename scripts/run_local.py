@@ -30,6 +30,7 @@ DATA = ROOT / "data" / "local"
 DIST = ROOT / "frontend" / "dist"
 GATEWAY_PORT = 8080
 REDIS_PORT = 6390
+PAYER_PORT = 8010
 PORTS = {
     "identity-service": 8001,
     "agent-orchestration-service": 8002,
@@ -48,6 +49,8 @@ ROUTES = {
     "search": "knowledge-service",
     "documents": "document-service",
     "approvals": "workflow-service",
+    "claims": "workflow-service",
+    "authorizations": "workflow-service",
     "audit-events": "audit-evaluation-service",
     "knowledge-gaps": "audit-evaluation-service",
 }
@@ -78,6 +81,9 @@ def environment(service: str, secret: str) -> dict[str, str]:
         "IDENTITY_SERVICE_URL": "http://127.0.0.1:8001",
         "KNOWLEDGE_SERVICE_URL": "http://127.0.0.1:8003",
         "DOCUMENT_SERVICE_URL": "http://127.0.0.1:8004",
+        "WORKFLOW_SERVICE_URL": "http://127.0.0.1:8005",
+        "PAYER_URL": f"http://127.0.0.1:{PAYER_PORT}",
+        "PAYER_API_KEY": secret,
         "SERVICE_CLIENT_ID": service,
         "SERVICE_CLIENT_SECRET": secret,
         "EVENT_BUS": "redis",
@@ -167,6 +173,13 @@ def main() -> None:
                     stdout=log,
                     stderr=subprocess.STDOUT,
                 )
+        processes["mock-payer"] = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "--factory", "app.mock_payer:create_app", "--port", str(PAYER_PORT)],
+            cwd=ROOT / "services" / "workflow-service",
+            env=environment("workflow-service", secret),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         wait_until_ready(processes)
         print(f"\nOpen http://localhost:{GATEWAY_PORT}   Stop with Ctrl+C. Logs and data are in {DATA}\n")
         app = Starlette(routes=[Route("/{path:path}", gateway, methods=["GET", "POST", "PUT", "PATCH", "DELETE"])])

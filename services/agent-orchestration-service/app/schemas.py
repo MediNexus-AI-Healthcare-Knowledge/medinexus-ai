@@ -19,7 +19,12 @@ class Outcome(StrEnum):
     ANSWERED = "answered"
     INSUFFICIENT_EVIDENCE = "insufficient_evidence"
     NEEDS_PROFESSIONAL = "needs_professional"
-    NOT_AVAILABLE = "not_available"
+    NOT_AVAILABLE = "not_available"  # Only in messages saved before Phase 5.
+    COMPLETED = "completed"
+    NEEDS_INFORMATION = "needs_information"
+    NOT_FOUND = "not_found"
+    NOT_PERMITTED = "not_permitted"
+    UPDATE = "update"
     BLOCKED = "blocked"
 
 
@@ -41,6 +46,18 @@ class Citation(BaseModel):
     effective_date: date
     review_overdue: bool
     excerpt: str
+    source_type: Literal["document", "research"] = "document"
+    url: str | None = None
+    publication: str | None = None
+
+
+class Action(BaseModel):
+    """Something that the user can confirm with a button. An agent never does it itself."""
+
+    type: Literal["submit_claim", "submit_authorization"]
+    case_id: UUID
+    number: str
+    label: str
 
 
 class TraceStep(BaseModel):
@@ -62,6 +79,7 @@ class MessageOut(BaseModel):
     generated_by: str | None = None
     citations: list[Citation] | None = None
     notices: list[str] | None = None
+    actions: list[Action] | None = None
     trace: list[TraceStep] | None = None
 
 

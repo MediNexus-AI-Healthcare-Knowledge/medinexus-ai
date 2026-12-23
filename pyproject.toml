@@ -6,6 +6,7 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "SIM", "S", "RUF"]
 ignore = [
   "B008",   # FastAPI declares dependencies as defaults
+  "SIM905", # Word lists read better as text
   "RUF001", # Typographic characters in text are intended
 ]
 

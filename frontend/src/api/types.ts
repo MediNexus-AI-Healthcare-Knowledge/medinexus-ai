@@ -47,6 +47,9 @@ export interface Citation {
   effective_date: string;
   review_overdue: boolean;
   excerpt: string;
+  source_type?: "document" | "research";
+  url?: string | null;
+  publication?: string | null;
 }
 
 export interface TraceStep {
@@ -55,7 +58,31 @@ export interface TraceStep {
   duration_ms: number;
 }
 
-export type Outcome = "answered" | "insufficient_evidence" | "needs_professional" | "not_available" | "blocked";
+export type Outcome =
+  | "answered"
+  | "insufficient_evidence"
+  | "needs_professional"
+  | "not_available"
+  | "blocked"
+  | "completed"
+  | "needs_information"
+  | "not_found"
+  | "not_permitted"
+  | "update";
+
+export interface CaseAction {
+  type: "submit_claim" | "submit_authorization";
+  case_id: string;
+  number: string;
+  label: string;
+}
+
+export interface WorkflowCase {
+  id: string;
+  number: string;
+  status: "draft" | "submitting" | "pending" | "needs_information" | "approved" | "denied";
+  status_reason: string | null;
+}
 
 export interface Message {
   id: string;
@@ -65,6 +92,7 @@ export interface Message {
   generated_by: string | null;
   citations: Citation[] | null;
   notices: string[] | null;
+  actions: CaseAction[] | null;
   trace: TraceStep[] | null;
 }
 

@@ -14,7 +14,7 @@ from medinexus_shared.security import Principal
 from medinexus_shared.utilities.database import utcnow
 
 from .agents import AgentGraph
-from .agents.state import AgentState
+from .agents.state import AgentContext, AgentState
 from .memory import HISTORY_LENGTH, ChatMemory
 from .models import Conversation, Message, MessageFeedback
 from .schemas import (
@@ -23,6 +23,7 @@ from .schemas import (
     ConversationDetail,
     ConversationOut,
     FeedbackRequest,
+    Intent,
     MessageOut,
     Outcome,
     TraceStep,
@@ -30,6 +31,7 @@ from .schemas import (
 
 logger = logging.getLogger(__name__)
 PRODUCER = "agent-orchestration-service"
+CASE_LABELS = {"claim": "claim", "prior_authorization": "prior authorization request"}
 
 
 class ChatService:
@@ -47,12 +49,15 @@ class ChatService:
     def answer(self, request: ChatRequest, history: list[dict], user: Principal) -> Iterator[TraceStep | ChatResponse]:
         """Yields a step each time an agent finishes, and the saved answer last."""
         started = time.perf_counter()
+        # Decided now, so that a case started by an agent can point back to this conversation.
+        conversation_id = request.conversation_id or uuid.uuid4()
         asked_at = utcnow()
+        context: AgentContext = {"user_token": user.token, "conversation_id": str(conversation_id)}
         state: AgentState = {}
-        for step, state in self._graph.run(request.question, history, user.token):  # noqa: B007
+        for step, state in self._graph.run(request.question, history, context):  # noqa: B007
             if step:
                 yield step
-        response = self._save(request, asked_at, state, user)
+        response = self._save(request, conversation_id, asked_at, state, user)
         turns = [
             {"role": "user", "content": request.question},
             {"role": "assistant", "content": response.message.content},
@@ -75,13 +80,15 @@ class ChatService:
             )
             return [{"role": m.role, "content": m.content} for m in reversed(session.scalars(query).all())]
 
-    def _save(self, request: ChatRequest, asked_at: datetime, state: AgentState, user: Principal) -> ChatResponse:
+    def _save(
+        self, request: ChatRequest, conversation_id: uuid.UUID, asked_at: datetime, state: AgentState, user: Principal
+    ) -> ChatResponse:
         with self._sessions() as session:
             if request.conversation_id:
                 conversation = self._own_conversation(session, request.conversation_id, user)
             else:
                 title = request.question if len(request.question) <= 80 else request.question[:77] + "..."
-                conversation = Conversation(id=uuid.uuid4(), user_id=user.id, title=title)
+                conversation = Conversation(id=conversation_id, user_id=user.id, title=title)
                 session.add(conversation)
                 session.flush()
             session.add(
@@ -95,9 +102,10 @@ class ChatService:
                 created_at=utcnow(),
                 intent=state.get("intent"),
                 outcome=state["outcome"],
-                generated_by=self._graph.model_name if state["outcome"] == Outcome.ANSWERED else None,
+                generated_by=self._graph.model_name if state.get("citations") else None,
                 citations=[c.model_dump(mode="json") for c in state.get("citations", [])],
                 notices=state.get("notices", []),
+                actions=[a.model_dump(mode="json") for a in state.get("actions", [])],
                 trace=[step.model_dump(mode="json") for step in state["trace"]],
             )
             session.add(answer)
@@ -117,7 +125,7 @@ class ChatService:
                 "latency_ms": elapsed,
             }
         }
-        if message.outcome == Outcome.INSUFFICIENT_EVIDENCE:
+        if message.outcome == Outcome.INSUFFICIENT_EVIDENCE and message.intent != Intent.RESEARCH:
             payloads[EventType.KNOWLEDGE_GAP] = {
                 "message_id": str(message.id),
                 "question": mask_identifiers(question),
@@ -129,6 +137,34 @@ class ChatService:
             except Exception:
                 # The answer is saved. Losing it for the user because the bus is down would be worse.
                 logger.exception("event not published", extra={"event_type": event_type})
+
+    def on_decision(self, event: Event) -> None:
+        """Tells the user in their conversation what the payer decided about a case that was started there."""
+        payload = event.payload
+        if payload.get("subject_type") not in CASE_LABELS or not payload.get("conversation_id"):
+            return
+        message_id = uuid.UUID(event.event_id)
+        with self._sessions() as session:
+            conversation = session.get(Conversation, uuid.UUID(payload["conversation_id"]))
+            if conversation is None or conversation.user_id != payload["requested_by"]:
+                return
+            if session.get(Message, message_id):
+                return  # A repeated event.
+            label = CASE_LABELS[payload["subject_type"]]
+            text = f"The payer has {payload['decision']} {label} {payload['number']}. {payload.get('comment') or ''}"
+            message = Message(
+                id=message_id,
+                conversation_id=conversation.id,
+                role="assistant",
+                content=text.strip(),
+                outcome=Outcome.UPDATE,
+                created_at=utcnow(),
+            )
+            session.add(message)
+            conversation.updated_at = message.created_at
+            session.commit()
+            conversation_id = conversation.id
+        self._memory.forget(conversation_id)
 
     # Conversations and feedback
 

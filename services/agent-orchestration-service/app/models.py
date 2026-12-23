@@ -37,6 +37,7 @@ class Message(Base):
     generated_by: Mapped[str | None] = mapped_column(String(200))
     citations: Mapped[list | None] = mapped_column(JsonType)
     notices: Mapped[list | None] = mapped_column(JsonType)
+    actions: Mapped[list | None] = mapped_column(JsonType)
     trace: Mapped[list | None] = mapped_column(JsonType)
 
 

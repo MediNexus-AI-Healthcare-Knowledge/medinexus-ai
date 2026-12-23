@@ -17,7 +17,7 @@ Updated 2026-12-23. This is the record of what is done and what is pending.
 
 | | Milestone | Proof that it is done | Status |
 |---|---|---|---|
-| M1 | Upload, approve, ask, verify, cite | `tests/e2e/test_first_milestone.py` passes on the running application | **Done, with local adapters** |
+| M1 | Upload, approve, ask, verify, cite | `tests/e2e/test_application.py` passes on the running application | **Done, with local adapters** |
 | M2 | The same on Azure AI services | The same tests pass with the Azure providers | Needs Azure resources |
 | M3 | All seven agents and the mock payer | Routing tests for each agent, and a claim and an authorization tracked end to end | Next |
 | M4 | All ten pages | Browser tests for each role | Pending |

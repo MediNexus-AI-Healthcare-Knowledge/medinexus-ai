@@ -3,7 +3,7 @@ from itertools import combinations
 from medinexus_shared.schemas import SearchHit
 
 from ..adapters import LanguageModel
-from ..schemas import Citation, Outcome
+from ..schemas import Citation, Intent, Outcome
 from ..text import CITATION, cited_numbers, content_words, numbers, split_sentences
 from .state import AgentState
 
@@ -38,17 +38,21 @@ class VerificationAgent:
         cited = [passages[n - 1] for n in used]
         renumber = {old: new for new, old in enumerate(used, 1)}
         answer = CITATION.sub(lambda m: f"[{renumber[int(m.group(1))]}]", state["draft"])
+        # Studies are expected to report different figures, so a difference between them is no conflict.
+        conflicts = [] if state["intent"] == Intent.RESEARCH else conflict_notices(cited, passages)
         return {
             "problems": [],
             "outcome": Outcome.ANSWERED,
             "answer": answer,
             "citations": [to_citation(number, hit) for number, hit in enumerate(cited, 1)],
-            "notices": [*state.get("notices", []), *review_notices(cited), *conflict_notices(cited, passages)],
+            "notices": [*state.get("notices", []), *review_notices(cited), *conflicts],
         }
 
     @staticmethod
     def route(state: AgentState) -> str:
-        return "finalize" if "outcome" in state else "knowledge"
+        if "outcome" in state:
+            return "finalize"
+        return "research" if state["intent"] == Intent.RESEARCH else "knowledge"
 
 
 def check_statement(statement: str, passages: list[SearchHit]) -> str | None:
@@ -88,6 +92,9 @@ def to_citation(number: int, hit: SearchHit) -> Citation:
         effective_date=hit.effective_date,
         review_overdue=hit.review_overdue,
         excerpt=excerpt,
+        source_type=getattr(hit, "source_type", "document"),
+        url=getattr(hit, "url", None),
+        publication=getattr(hit, "publication", None),
     )
 
 

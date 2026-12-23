@@ -10,7 +10,8 @@ from medinexus_shared.schemas import ApiError, SearchHit
 from .. import prompts
 from ..config import Settings
 from ..schemas import Intent
-from ..text import content_words, split_sentences
+from ..text import REQUEST_WORDS, content_words, split_sentences
+from .workflow_client import CasePath
 
 logger = logging.getLogger(__name__)
 
@@ -27,8 +28,18 @@ class Draft:
     answer: str
 
 
+class CaseRequest(BaseModel):
+    """What the user asked for. Required and valid values are checked later, by the agent and the Workflow Service."""
+
+    action: Literal["start", "track"]
+    number: str | None = None
+    fields: dict = {}
+
+
 class LanguageModel(Protocol):
     name: str
+
+    def read_case(self, path: CasePath, question: str) -> CaseRequest: ...
 
     def classify(self, question: str, history: list[dict]) -> Classification: ...
 
@@ -45,6 +56,7 @@ class ExtractiveModel:
     MIN_COVERAGE = 0.6
     MAX_SENTENCES = 3
 
+    _RULES_QUESTION = r"\s*(?:how|when|what|who|where|why|which|is|are|do|does|must|can|should)\b(?!.*\b(?:CLM|PA)-\d)"
     _RULES: ClassVar = [
         (
             Intent.RESEARCH,
@@ -52,12 +64,12 @@ class ExtractiveModel:
         ),
         (
             Intent.CLAIMS,
-            r"\b(?:submit|start|file|create|open|check|track)\b.{0,20}\bclaims?\b"
+            r"\bCLM-\d+|\b(?:submit|start|file|create|open|check|track|list|show)\b.{0,20}\bclaims?\b"
             r"|\bstatus\b.{0,20}\bclaims?\b|\bclaims?\b.{0,10}\bstatus\b",
         ),
         (
             Intent.AUTHORIZATION,
-            r"\b(?:submit|start|create|open|check|track)\b.{0,25}\bauthori[sz]ation\b"
+            r"\bPA-\d+|\b(?:submit|start|create|open|check|track|list|show)\b.{0,25}\bauthori[sz]ations?\b"
             r"|\bstatus\b.{0,25}\bauthori[sz]ation\b|\bauthori[sz]ation\b.{0,10}\bstatus\b",
         ),
         (
@@ -67,13 +79,40 @@ class ExtractiveModel:
     ]
 
     def classify(self, question: str, history: list[dict]) -> Classification:
+        # "How do I submit a claim?" asks what the policy says. "Submit a claim" asks for work to be done.
+        about_rules = "status" not in question.lower() and re.match(self._RULES_QUESTION, question, re.IGNORECASE)
         for intent, pattern in self._RULES:
+            if about_rules and intent in (Intent.CLAIMS, Intent.AUTHORIZATION):
+                continue
             if re.search(pattern, question, re.IGNORECASE):
                 return Classification(intent, question)
         return Classification(Intent.KNOWLEDGE, question)
 
+    def read_case(self, path: CasePath, question: str) -> CaseRequest:
+        def first(pattern: str) -> str | None:
+            match = re.search(pattern, question, re.IGNORECASE)
+            return match.group(1).strip() if match else None
+
+        number = first(r"\b((?:CLM|PA)-\d{8})\b")
+        if number or not re.search(r"\b(?:start|create|open|submit|file|request|new)\b", question, re.IGNORECASE):
+            return CaseRequest(action="track", number=number.upper() if number else None)
+        fields = {
+            "member_reference": first(r"\b(TEST-\d+)\b"),
+            "service_code": first(r"\bcode\s+([A-Za-z0-9]{5})\b"),
+            "description": first(r"\bfor (?:an? |the )?(?!member\b)([^,.;]+?)(?= on \d| because\b|[,.;]|$)"),
+        }
+        if path == "claims":
+            amount = first(r"\$\s?(\d[\d,]*(?:\.\d\d)?)") or first(r"\b(\d[\d,]*(?:\.\d\d)?) dollars\b")
+            fields["amount"] = amount.replace(",", "") if amount else None
+            fields["date_of_service"] = first(r"\b(\d{4}-\d\d-\d\d)\b")
+            fields["authorization_number"] = first(r"\b(PA-\d+)\b")
+        else:
+            fields["urgent"] = bool(re.search(r"\burgent\b", question, re.IGNORECASE))
+            fields["supporting_information"] = first(r"\bbecause\s+(.+)$")
+        return CaseRequest(action="start", fields={k: v for k, v in fields.items() if v not in (None, "")})
+
     def draft(self, question: str, passages: list[SearchHit], problems: list[str]) -> Draft:
-        wanted = content_words(question)
+        wanted = content_words(question) - content_words(" ".join(REQUEST_WORDS))
         if not wanted or problems:
             return Draft(False, "")
         candidates = []
@@ -105,6 +144,25 @@ class ExtractiveModel:
 class _ClassificationOutput(BaseModel):
     intent: Literal["knowledge", "document", "research", "claims", "authorization", "clinical_decision"]
     standalone_question: str
+
+
+class _CaseOutput(BaseModel):
+    action: Literal["start", "track"]
+    number: str | None
+    member_reference: str | None
+    service_code: str | None
+    description: str | None
+    amount: float | None
+    date_of_service: str | None
+    authorization_number: str | None
+    urgent: bool | None
+    supporting_information: str | None
+
+
+CASE_FIELDS = {
+    "claims": ("amount", "date_of_service", "authorization_number"),
+    "authorizations": ("urgent", "supporting_information"),
+}
 
 
 class _AnswerOutput(BaseModel):
@@ -175,6 +233,14 @@ class ChatModel:
         user = f"<conversation>\n{turns}\n</conversation>\n<question>\n{question}\n</question>"
         result = self._ask(_ClassificationOutput, prompts.CLASSIFY, user)
         return Classification(Intent(result.intent), result.standalone_question.strip() or question)
+
+    def read_case(self, path: CasePath, question: str) -> CaseRequest:
+        label = "claim" if path == "claims" else "prior authorization request"
+        request = f"<request>\n{question}\n</request>"
+        result = self._ask(_CaseOutput, prompts.READ_CASE.format(label=label), request)
+        names = ("member_reference", "service_code", "description", *CASE_FIELDS[path])
+        fields = {name: value for name in names if (value := getattr(result, name)) not in (None, "")}
+        return CaseRequest(action=result.action, number=result.number, fields=fields)
 
     def draft(self, question: str, passages: list[SearchHit], problems: list[str]) -> Draft:
         user = f"{self._sources(passages)}\n<question>\n{question}\n</question>"

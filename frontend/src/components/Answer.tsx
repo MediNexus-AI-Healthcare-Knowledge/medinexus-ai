@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api/client";
 import type { Citation, Message } from "../api/types";
+import { CaseButton } from "./CaseButton";
 import { ErrorNotice, Notice } from "./Notice";
 
 function pages(citation: Citation) {
@@ -63,18 +64,32 @@ export function Answer({ message }: { message: Message }) {
               <li key={citation.number}>
                 <button type="button" className="link" onClick={() => toggle(citation.number)}>
                   {citation.title}
-                </button>
-                <span className="muted">
-                  {" "}
-                  version {citation.version_number}
-                  {citation.section && `, ${citation.section}`}, {pages(citation)}
-                </span>
+                </button>{" "}
+                {citation.source_type === "research" ? (
+                  <span className="muted">
+                    {citation.publication}{" "}
+                    {citation.url?.startsWith("https://") && (
+                      <a href={citation.url} target="_blank" rel="noreferrer">
+                        Open in PubMed
+                      </a>
+                    )}
+                  </span>
+                ) : (
+                  <span className="muted">
+                    version {citation.version_number}
+                    {citation.section && `, ${citation.section}`}, {pages(citation)}
+                  </span>
+                )}
               </li>
             ))}
           </ol>
           {selected && <blockquote>{selected.excerpt}</blockquote>}
         </section>
       )}
+
+      {message.actions?.map((action) => (
+        <CaseButton key={action.case_id} action={action} />
+      ))}
 
       <footer>
         {message.generated_by && <span className="muted">Written by: {message.generated_by}</span>}

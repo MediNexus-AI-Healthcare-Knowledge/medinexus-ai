@@ -42,6 +42,13 @@ class ChatMemory:
         except redis.RedisError as exc:
             logger.warning("chat memory unavailable", extra={"reason": str(exc)})
 
+    def forget(self, conversation_id: uuid.UUID) -> None:
+        """The next question reloads the history from the database."""
+        try:
+            self._redis.delete(self._key(conversation_id))
+        except redis.RedisError as exc:
+            logger.warning("chat memory unavailable", extra={"reason": str(exc)})
+
     def check_rate(self, user_id: str) -> None:
         key = f"mnx:rate:orchestration:{user_id}:{int(time.time() // 60)}"
         try:

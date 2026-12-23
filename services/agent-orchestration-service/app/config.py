@@ -8,6 +8,13 @@ from medinexus_shared.utilities.settings import BaseServiceSettings
 class Settings(BaseServiceSettings):
     database_url: SecretStr = SecretStr("sqlite://")
     knowledge_service_url: str = "http://localhost:8003"
+    document_service_url: str = "http://localhost:8004"
+    workflow_service_url: str = "http://localhost:8005"
+
+    pubmed_url: str = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
+    # Optional. NCBI allows more requests per second with a key.
+    pubmed_api_key: SecretStr | None = None
+    pubmed_max_results: int = 5
 
     llm_provider: Literal["azure", "openai_compatible", "extractive"] = "extractive"
     # Azure: https://<resource>.openai.azure.com/openai/v1/   Ollama: http://localhost:11434/v1

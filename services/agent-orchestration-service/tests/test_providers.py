@@ -7,9 +7,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import httpx
 import pytest
 from helpers import hit
+from pydantic import SecretStr
 
 from app.adapters.content_safety import AzureContentSafety
 from app.adapters.language_model import ChatModel
+from app.adapters.pubmed import PubMedClient
+from app.adapters.service_client import ServiceClient
 from app.config import Settings
 from app.schemas import Intent
 from medinexus_shared.schemas import ApiError
@@ -86,6 +89,71 @@ def test_llm_failure_is_reported_as_unavailable(llm):
     with pytest.raises(ApiError) as error:
         llm.model.draft("Q?", [hit("text")], [])
     assert error.value.code == "llm_unavailable"
+
+
+def test_read_case_keeps_only_what_was_stated(llm):
+    reply = dict.fromkeys(
+        ("number", "service_code", "description", "date_of_service", "authorization_number", "supporting_information")
+    )
+    llm.replies.append(reply | {"action": "start", "member_reference": "TEST-1234", "amount": 800, "urgent": False})
+    request = llm.model.read_case("claims", "Start a claim for TEST-1234, 800 dollars")
+    assert (request.action, request.fields) == ("start", {"member_reference": "TEST-1234", "amount": 800})
+
+
+PUBMED_XML = b"""<?xml version="1.0"?>
+<PubmedArticleSet>
+  <PubmedArticle><MedlineCitation><PMID>111</PMID><Article>
+    <Journal><JournalIssue><PubDate><Year>2025</Year><Month>Mar</Month></PubDate></JournalIssue>
+      <ISOAbbreviation>J Test</ISOAbbreviation></Journal>
+    <ArticleTitle>A <i>sepsis</i> trial.</ArticleTitle>
+    <Abstract><AbstractText Label="METHODS">We did <b>one</b> trial.</AbstractText>
+      <AbstractText Label="RESULTS">It worked.</AbstractText></Abstract>
+    <AuthorList><Author><LastName>Doe</LastName></Author><Author><LastName>Roe</LastName></Author></AuthorList>
+  </Article></MedlineCitation></PubmedArticle>
+  <PubmedArticle><MedlineCitation><PMID>222</PMID><Article><ArticleTitle>No abstract</ArticleTitle>
+  </Article></MedlineCitation></PubmedArticle>
+</PubmedArticleSet>"""
+
+
+def pubmed(respond, key=None):
+    return PubMedClient("https://pubmed.test/eutils", key, 5, httpx.MockTransport(respond))
+
+
+def test_pubmed_search_and_parsing():
+    seen = []
+
+    def respond(request):
+        seen.append(request.url)
+        if request.url.path.endswith("esearch.fcgi"):
+            return httpx.Response(200, json={"esearchresult": {"idlist": ["111", "222"]}})
+        return httpx.Response(200, content=PUBMED_XML)
+
+    [article] = pubmed(respond).search(["sepsis", "screening"])
+    assert seen[0].params["term"] == "sepsis AND screening AND hasabstract"
+    assert seen[1].params["id"] == "111,222"
+    assert article.title == "A sepsis trial."
+    assert article.content == "We did one trial. It worked."
+    assert article.publication == "Doe et al., J Test, 2025"
+    assert article.url == "https://pubmed.ncbi.nlm.nih.gov/111/"
+
+
+def test_pubmed_without_results_and_outage():
+    assert pubmed(lambda r: httpx.Response(200, json={"esearchresult": {"idlist": []}})).search(["x"]) == []
+    with pytest.raises(ApiError) as error:
+        pubmed(lambda r: httpx.Response(500), SecretStr("private-key")).search(["x"])
+    assert error.value.code == "pubmed_unavailable"
+    assert "private-key" not in str(error.value)
+
+
+@pytest.mark.parametrize(("status", "code"), [(403, "forbidden"), (500, "workflow_unavailable")])
+def test_service_client_errors(status, code):
+    body = {"error": {"code": "forbidden", "message": "No."}}
+    client = ServiceClient(
+        "http://test", "Workflow service", httpx.MockTransport(lambda r: httpx.Response(status, json=body))
+    )
+    with pytest.raises(ApiError) as error:
+        client.call("GET", "/claims", "token")
+    assert error.value.code == code
 
 
 def safety(respond):

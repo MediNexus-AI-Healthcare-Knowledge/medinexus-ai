@@ -95,6 +95,17 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
 
+  # A pretend insurance company, for demonstrations only. It is external to the six services.
+  mock-payer:
+    <<: *service
+    build: { context: ., dockerfile: services/workflow-service/Dockerfile }
+    env_file: services/workflow-service/.env
+    command: ["uvicorn", "--factory", "app.mock_payer:create_app", "--host", "0.0.0.0", "--port", "8010"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8010/health')"]
+      interval: 10s
+      start_period: 20s
+
   audit-evaluation-service:
     <<: *service
     build: { context: ., dockerfile: services/audit-evaluation-service/Dockerfile }

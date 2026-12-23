@@ -47,6 +47,8 @@ cryptography==51.0.1
     #   azure-identity
     #   msal
     #   pyjwt
+defusedxml==0.7.1
+    # via -r services/agent-orchestration-service/requirements.in
 distro==1.9.0
     # via langsmith
 fastapi==0.168.4
