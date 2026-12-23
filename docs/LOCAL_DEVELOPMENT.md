@@ -37,6 +37,15 @@ Use Python 3.12 or newer, and Node 22.12 or newer.
 database and run `alembic revision --autogenerate -m "what changed"` in the service's folder. The local PostgreSQL port
 isn't published, so add `ports: ["127.0.0.1:5432:5432"]` to it while you do this. Review the new file before using it.
 
+## Running without Docker
+
+`python scripts/run_local.py` keeps its data and one log per service in `data/local/`. Delete that folder to start again,
+also after a change to a database model, because this mode creates tables directly and doesn't run migrations. Events that
+are still waiting are lost when it stops. If a document stays unfinished, use the reprocess endpoint.
+
+Language model settings are still read from each service's `.env`. Without Docker, Ollama's address is
+`http://localhost:11434/v1`.
+
 ## If something goes wrong
 
 | Problem | Likely cause and fix |

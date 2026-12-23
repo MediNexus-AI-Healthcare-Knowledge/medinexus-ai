@@ -30,8 +30,9 @@ def utcnow() -> datetime:
 
 def create_session_factory(url: str) -> sessionmaker[Session]:
     if url.startswith("sqlite"):
-        # SQLite has no schemas, so unit tests drop the schema prefix.
-        engine = create_engine(url, connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        # For unit tests (in memory) and scripts/run_local.py (a file). SQLite has no schemas, so the prefix is dropped.
+        options = {"poolclass": StaticPool} if url == "sqlite://" else {}
+        engine = create_engine(url, connect_args={"check_same_thread": False, "timeout": 15}, **options)
         schemas = {name: None for name in ("identity", "documents", "chat", "workflow", "audit")}
         engine = engine.execution_options(schema_translate_map=schemas)
     else:

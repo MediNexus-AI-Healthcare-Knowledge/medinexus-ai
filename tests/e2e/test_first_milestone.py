@@ -178,7 +178,7 @@ def test_reviewer_cannot_approve_an_own_upload(manager, reviewer, word):
 def test_internal_endpoints_are_closed_at_the_gateway(reviewer, method, path):
     response = reviewer.http.request(method, path, json={})
     assert response.status_code == 404
-    assert "nginx" in response.text
+    assert "correlation_id" not in response.text  # The gateway answered, not a service.
 
 
 @pytest.mark.parametrize("path", ["/documents", "/conversations", "/approvals", "/audit-events", "/users/me"])

@@ -8,7 +8,7 @@
 | End to end | `pytest tests/e2e` | The application running |
 
 Unit tests use in-memory stand-ins for the database, Redis and the event bus. The end-to-end tests use the real
-containers. They add documents called "E2E visiting hours", so use them on a development database only.
+containers, or the version without Docker. They add documents called "E2E visiting hours", so use them on a development database only.
 
 ## What the tests cover
 

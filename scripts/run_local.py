@@ -1,0 +1,182 @@
+"""Runs the whole application without Docker, for computers where Docker can't run.
+
+Needs Python 3.12 or newer with requirements-dev.txt installed, and Node to build the frontend once.
+Usage: python scripts/run_local.py
+
+It replaces three parts of the approved setup, on this computer only: SQLite files instead of PostgreSQL, an
+in-memory Redis, and a small proxy instead of Nginx. Docker Compose stays the reference for local development.
+"""
+
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import httpx
+import uvicorn
+from fakeredis import TcpFakeServer
+from starlette.applications import Starlette
+from starlette.background import BackgroundTask
+from starlette.requests import Request
+from starlette.responses import FileResponse, PlainTextResponse, Response, StreamingResponse
+from starlette.routing import Route
+
+ROOT = Path(__file__).parent.parent
+DATA = ROOT / "data" / "local"
+DIST = ROOT / "frontend" / "dist"
+GATEWAY_PORT = 8080
+REDIS_PORT = 6390
+PORTS = {
+    "identity-service": 8001,
+    "agent-orchestration-service": 8002,
+    "knowledge-service": 8003,
+    "document-service": 8004,
+    "workflow-service": 8005,
+    "audit-evaluation-service": 8006,
+}
+# The same routes as infrastructure/docker/gateway.conf.
+ROUTES = {
+    "auth": "identity-service",
+    "users": "identity-service",
+    "chat": "agent-orchestration-service",
+    "conversations": "agent-orchestration-service",
+    "messages": "agent-orchestration-service",
+    "search": "knowledge-service",
+    "documents": "document-service",
+    "approvals": "workflow-service",
+    "audit-events": "audit-evaluation-service",
+    "knowledge-gaps": "audit-evaluation-service",
+}
+
+# Creates the tables, then starts the service.
+START = """
+import sys
+import uvicorn
+from app.main import create_app
+app = create_app()
+if hasattr(app.state, "session_factory"):
+    from app.models import Base
+    Base.metadata.create_all(app.state.session_factory.kw["bind"])
+uvicorn.run(app, host="127.0.0.1", port=int(sys.argv[1]), log_config=None)
+"""
+
+
+def environment(service: str, secret: str) -> dict[str, str]:
+    """These win over the service's .env file, whose addresses only exist inside Docker."""
+    folder = DATA / service
+    folder.mkdir(parents=True, exist_ok=True)
+    return {
+        **os.environ,
+        "PYTHONPATH": ".",
+        "ENVIRONMENT": "local",
+        "AUTH_MODE": "dev",
+        "AUTH_JWKS_URL": "http://127.0.0.1:8001/api/v1/auth/jwks",
+        "IDENTITY_SERVICE_URL": "http://127.0.0.1:8001",
+        "KNOWLEDGE_SERVICE_URL": "http://127.0.0.1:8003",
+        "DOCUMENT_SERVICE_URL": "http://127.0.0.1:8004",
+        "SERVICE_CLIENT_ID": service,
+        "SERVICE_CLIENT_SECRET": secret,
+        "EVENT_BUS": "redis",
+        "REDIS_URL": f"redis://127.0.0.1:{REDIS_PORT}/0",
+        "DATABASE_URL": f"sqlite:///{(folder / 'service.db').as_posix()}",
+        "DEV_SIGNING_KEY_PATH": str(folder / "dev-signing-key.pem"),
+        "STORAGE_PROVIDER": "folder",
+        "STORAGE_FOLDER": str(folder / "files"),
+        "LOCAL_INDEX_PATH": str(folder / "index.db"),
+    }
+
+
+def service_for(path: str) -> str | None:
+    parts = path.strip("/").split("/")
+    if parts[:2] != ["api", "v1"] or len(parts) < 3:
+        return None
+    # For services only. They call each other directly.
+    internal = parts[2:] == ["auth", "service-token"] or parts[-1] in ("content", "processing-status")
+    if internal:
+        return None
+    return ROUTES.get(parts[2])
+
+
+client = httpx.AsyncClient(timeout=300)
+
+
+async def gateway(request: Request) -> Response:
+    path = request.url.path
+    if not path.startswith("/api/"):
+        file = (DIST / path.lstrip("/")).resolve()
+        return FileResponse(file if file.is_file() and file.is_relative_to(DIST.resolve()) else DIST / "index.html")
+    service = service_for(path)
+    if service is None:
+        return PlainTextResponse("Not found at the gateway", 404)
+    url = httpx.URL(f"http://127.0.0.1:{PORTS[service]}{path}", query=request.url.query.encode())
+    headers = [(k, v) for k, v in request.headers.raw if k not in (b"host", b"connection")]
+    outgoing = client.build_request(request.method, url, headers=headers, content=await request.body())
+    try:
+        reply = await client.send(outgoing, stream=True)
+    except httpx.HTTPError:
+        return PlainTextResponse("The service isn't running", 502)
+    skipped = ("connection", "transfer-encoding")
+    kept = {k: v for k, v in reply.headers.items() if k not in skipped}
+    return StreamingResponse(reply.aiter_raw(), reply.status_code, kept, background=BackgroundTask(reply.aclose))
+
+
+def build_frontend() -> None:
+    if (DIST / "index.html").exists():
+        return
+    npm = shutil.which("npm")
+    if npm is None:
+        raise SystemExit("The frontend isn't built, and Node isn't installed. Install Node 22.12 or newer.")
+    print("Building the frontend. This happens once.")
+    for arguments in (["ci", "--no-fund", "--no-audit"], ["run", "build"]):
+        subprocess.run([npm, *arguments], cwd=ROOT / "frontend", check=True)
+
+
+def wait_until_ready(processes: dict[str, subprocess.Popen]) -> None:
+    deadline = time.monotonic() + 90
+    for name, port in PORTS.items():
+        while True:
+            if processes[name].poll() is not None or time.monotonic() > deadline:
+                raise SystemExit(f"{name} didn't start. Read {DATA / name / 'service.log'}")
+            try:
+                if httpx.get(f"http://127.0.0.1:{port}/health/ready", timeout=3).is_success:
+                    break
+            except httpx.HTTPError:
+                pass
+            time.sleep(0.3)
+        print(f"ready: {name}")
+
+
+def main() -> None:
+    build_frontend()
+    redis = TcpFakeServer(("127.0.0.1", REDIS_PORT))
+    threading.Thread(target=redis.serve_forever, daemon=True).start()
+    secret = secrets.token_urlsafe(24)
+    processes: dict[str, subprocess.Popen] = {}
+    try:
+        for name, port in PORTS.items():
+            settings = environment(name, secret)
+            with (DATA / name / "service.log").open("w", encoding="utf-8") as log:
+                processes[name] = subprocess.Popen(
+                    [sys.executable, "-c", START, str(port)],
+                    cwd=ROOT / "services" / name,
+                    env=settings,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                )
+        wait_until_ready(processes)
+        print(f"\nOpen http://localhost:{GATEWAY_PORT}   Stop with Ctrl+C. Logs and data are in {DATA}\n")
+        app = Starlette(routes=[Route("/{path:path}", gateway, methods=["GET", "POST", "PUT", "PATCH", "DELETE"])])
+        uvicorn.run(app, host="127.0.0.1", port=GATEWAY_PORT, log_level="warning")
+    finally:
+        for process in processes.values():
+            process.terminate()
+        for process in processes.values():
+            process.wait(timeout=15)
+
+
+if __name__ == "__main__":
+    main()

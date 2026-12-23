@@ -15,7 +15,8 @@ tested against a stand-in server, not with Ollama itself.
    ollama pull nomic-embed-text
    ```
 
-   Choose a chat model that supports structured outputs.
+   Choose a chat model that supports structured outputs. Without Docker, use `localhost` in place of
+   `host.docker.internal` below, and delete `data/local` in step 4.
 2. In `services/agent-orchestration-service/.env`:
 
    ```ini

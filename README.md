@@ -31,7 +31,31 @@ The first command creates local settings with random passwords. The last one loa
 You should get 15 minutes from the current SOP and 20 minutes from an older emergency reference, with one warning that
 the two documents disagree and one that the older document is overdue for review.
 
-To stop it, run `docker compose down`. Your data stays. Add `--volumes` to delete the data too.
+### Without Docker
+
+Docker Desktop needs hardware virtualization. If your computer doesn't have it, use Python 3.12 or newer and Node 22.12
+or newer instead. In the project folder on Windows:
+
+```powershell
+py -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements-dev.txt
+python scripts/run_local.py
+```
+
+When it says "Open http://localhost:8080", open a second terminal in the same folder and load the samples:
+
+```powershell
+.venv\Scripts\activate
+python scripts/seed.py
+```
+
+This uses SQLite files and an in-memory Redis in place of the real servers. The services are the same. It passes the same
+end-to-end tests, on Linux. It has not been tried on Windows yet.
+
+### Stop it
+
+Press Ctrl+C for the version without Docker. For Docker, run `docker compose down`. Your data stays. Add `--volumes` to delete the data too.
 
 ## The default answers come from quotes, not from an AI model
 
