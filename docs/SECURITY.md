@@ -20,14 +20,16 @@
 | Service calls | Internal endpoints need a service token and are closed at the gateway |
 | Databases | One login per service, limited to its own schema |
 | Secrets | Settings files are ignored by Git. Local passwords are random |
-| Logs | Emails, phone numbers, record numbers and tokens are masked. Request bodies aren't logged |
+| Logs | Emails, phone numbers, record numbers and tokens are masked. Request bodies aren't logged, and database errors leave out the values |
 | Audit trail | The database refuses changes, and each event holds the fingerprint of the one before it. The Admin page checks the chain |
 | Traces | Hold no question, answer, address query or error text. Langfuse gets questions only if you turn that on, with identifiers masked |
 | Browser | The content security policy allows only the application itself and Microsoft's sign-in |
 | Oversight | Administrators see counts of answers and ratings, never another person's conversation. A knowledge gap shows the question with identifiers masked |
 | Errors | Internal details stay in the log. The user gets a reference to quote |
 | Limits | Per address at the gateway, and per user for chat |
-| Containers | Services run as a user without root rights |
+| Containers | Services run as a user without root rights. In Kubernetes they also can't change their own files, and network rules allow only the calls that the architecture needs |
+| Azure access | One identity for each service. Each one reads only its own secrets, topics and files |
+| Scans | GitHub Actions looks for secrets in the history, and for known vulnerabilities in packages, images and Kubernetes files |
 
 ## Development mode
 
@@ -39,15 +41,15 @@ start in this mode when `ENVIRONMENT` is `staging` or `production`.
 | Gap | Planned |
 |---|---|
 | Entra ID and Key Vault against real resources. Both are built and tested with stand-ins only | When Azure access is available |
-| Sign-in for Grafana, Prometheus and Kibana. Locally they have none and listen on this computer only | Phase 8 |
-| HTTPS. Local traffic is plain HTTP | Phase 8, at API Management and the cluster ingress |
-| Malware scanning of uploads | Phase 8, Microsoft Defender for Storage |
-| Dependency and image scanning | Phase 8, GitHub Actions |
+| Sign-in for Grafana, Prometheus and Kibana. Locally they have none and listen on this computer only | When monitoring is installed in AKS |
+| HTTPS. Local traffic is plain HTTP. In Azure, API Management uses HTTPS towards the user, but not to the gateway inside the network | After the first deployment |
+| Malware scanning of uploads, with Microsoft Defender for Storage | After the first deployment |
+| Private endpoints for the Azure services other than PostgreSQL | After the first deployment |
 
 ## Known limits
 
 - **Service readiness is public at the gateway.** `/api/v1/health/<service>` shows, without sign-in, whether each service
-  and its dependencies are reachable. In Azure, restrict it in API Management.
+  and its dependencies are reachable. In Azure, API Management asks for a token first.
 - **The audit chain shows changes, it doesn't prevent them all.** Someone with full rights on the database can turn the
   triggers off. A changed event, or one removed from the middle, is then found by the check. Two things are not: removing
   the newest events, and rebuilding the whole chain. Every fingerprint is therefore also written to the log, so compare

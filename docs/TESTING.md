@@ -7,6 +7,8 @@
 | Frontend | `npm test` and `npm run build` in `frontend/` | `npm install` |
 | End to end | `pytest tests/e2e` | The application running |
 | Browser | `pytest tests/browser` | The application running with samples, `pip install -r requirements-browser.txt` and `playwright install chromium` |
+| Security | `pytest tests/security` | The application running. It fills the request limit, so it takes about a minute |
+| Deployment files | `pytest tests/deployment` | kubectl |
 | Answer quality | `python scripts/evaluate.py` | The application running with samples, and `pip install -r services/audit-evaluation-service/requirements-ragas.txt` without Docker |
 
 Unit tests use in-memory stand-ins for the database, Redis and the event bus. The end-to-end tests use the real
@@ -27,6 +29,11 @@ containers, or the version without Docker. They add documents called "E2E visiti
   token renewal and sign-out.
 - **Audit chain:** changed and removed events are found.
 - **Evaluation:** all RAGAS metrics, with a stand-in for the judge.
+- **Attacks:** every endpoint without a token, forged tokens, other people's data, file names, search text, error messages,
+  request limits.
+- **Deployment files:** each service accepts the settings of staging and production, and no container has special rights.
+- **Kubernetes:** on 2026-12-23 the end-to-end, browser and security tests passed on a local cluster, the network rules
+  were checked, and a rolling restart lost none of 200 requests.
 - **Whole path:** upload, approve, ask, cite, replace with a new version. Start a case, submit it, receive the decision.
 
 ## What they don't cover

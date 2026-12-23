@@ -47,6 +47,7 @@ Use Python 3.12 or newer, and Node 22.12 or newer.
 | Rebuild one service after a change | `docker compose up --build --detach --wait knowledge-service` |
 | Follow one service's log | `docker compose logs --follow agent-orchestration-service` |
 | Frontend with instant reload, on port 5173 | `cd frontend` then `npm run dev` |
+| Try the Kubernetes files | `python scripts/local_cluster.py`, see [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Check style | `ruff check .` and `ruff format .` |
 | Update the API documentation | `python scripts/make_api_docs.py` |
 | Change a dependency | Edit `requirements.in`, then run `scripts/lock.sh` in Git Bash. Needs uv |

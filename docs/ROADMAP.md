@@ -11,7 +11,7 @@ Updated 2026-12-23. This is the record of what is done and what is pending.
 | 5 | Agents | Done, with the mock payer |
 | 6 | Frontend | Done |
 | 7 | Security and observability | Done with stand-ins for Azure. Entra ID and Key Vault not run against Azure |
-| 8 | Testing and deployment | Unit and end-to-end tests and Docker done. CI/CD, security tests and Azure pending |
+| 8 | Testing and deployment | Tests, scans, workflows, Kubernetes and Azure files done. First run on GitHub and in Azure pending |
 
 ## Milestones
 
@@ -22,13 +22,13 @@ Updated 2026-12-23. This is the record of what is done and what is pending.
 | M3 | All seven agents and the mock payer | Routing tests for each agent, and a claim and an authorization tracked end to end | **Done** |
 | M4 | All ten pages | `tests/browser` passes for each role | **Done** |
 | M5 | Entra ID, Key Vault, Langfuse, OpenTelemetry, Prometheus, Grafana, ELK, RAGAS | One request followed across services, and evaluation scores recorded | **Done**, except against a real Entra ID tenant, Key Vault and judge model |
-| M6 | CI/CD and AKS | A merge reaches staging, and production after approval | Next |
+| M6 | CI/CD and AKS | A merge reaches staging, and production after approval | Written. Needs the repository and Azure |
 
-## Next: Phase 8
+## Next
 
-1. GitHub Actions: style, unit tests, end-to-end tests, evaluation, and scans of dependencies and images.
-2. Kubernetes manifests, tested on a local cluster.
-3. Azure: infrastructure, a first run of every adapter against real resources, then staging.
+1. Push to the GitHub repository, and correct what the first run of the workflows shows. It also tests Windows.
+2. Run every adapter against real Azure resources, one service at a time. This completes M2.
+3. Deploy staging, then production, as described in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 Every phase must keep working both with Docker and without it (`scripts/run_local.py`).
 

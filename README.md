@@ -17,8 +17,8 @@ React frontend, and is designed for Azure.
 - Score the answers to a set of test questions, and check that the audit trail is unchanged.
 - Follow requests in Grafana, Kibana and Langfuse, if you start those extras.
 
-This runs entirely on your computer, with or without Docker. The Azure integrations are written but have not been run
-against real Azure resources.
+This runs entirely on your computer, with or without Docker, or in a local Kubernetes cluster. The Azure integrations and
+the deployment are written but have not been run against real Azure resources.
 [docs/ROADMAP.md](docs/ROADMAP.md) lists what is done and what is pending.
 
 ## Start it
@@ -90,10 +90,10 @@ matches words, not meaning. To use a real model, see [docs/ENVIRONMENT_SETUP.md]
 frontend/         React and TypeScript application
 services/         the six services, each with its own code, tests, migrations, settings and Dockerfile
 shared/           token checks, event and API contracts, logging, application factory
-infrastructure/   local gateway and database setup and monitoring (Kubernetes and Azure follow in Phase 8)
+infrastructure/   gateway, database setup, monitoring, Kubernetes and Azure
 samples/          synthetic documents
-scripts/          setup, seeding, tests and documentation
-tests/            tests of the running application (e2e, browser) and the evaluation questions (evaluation)
+scripts/          setup, seeding, tests, documentation and deployment
+tests/            tests of the running application (e2e, browser, security) and the evaluation questions (evaluation)
 docs/             documentation
 ```
 
@@ -112,5 +112,5 @@ docs/             documentation
 | [ENVIRONMENT_SETUP](docs/ENVIRONMENT_SETUP.md) | Settings, Ollama, Azure, Entra ID, Key Vault and Langfuse |
 | [LOCAL_DEVELOPMENT](docs/LOCAL_DEVELOPMENT.md) | Changing and debugging the code, and monitoring |
 | [TESTING](docs/TESTING.md) | Running the tests |
-| [DEPLOYMENT](docs/DEPLOYMENT.md) | The plan for Azure |
+| [DEPLOYMENT](docs/DEPLOYMENT.md) | Kubernetes, Azure and GitHub Actions |
 | [ROADMAP](docs/ROADMAP.md) | Progress |

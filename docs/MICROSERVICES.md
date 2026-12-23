@@ -10,7 +10,7 @@
 | Audit & Evaluation | 8006 | `audit` schema | - | All six events |
 
 **The mock payer** (port 8010) stands in for the external payer in the diagram. It is a separate process started from the
-Workflow Service's image, not a seventh service. It has no database, its rules are invented, and it refuses to start in
+Workflow Service's image, not a seventh service. Production doesn't have it. It has no database, its rules are invented, and it refuses to start in
 production.
 
 **Identity** decides who the user is. **The Authorization Agent** handles insurance prior authorization. They are

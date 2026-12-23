@@ -127,7 +127,7 @@ development only.
 | Content safety | Azure AI Content Safety, Prompt Shields | Pattern rules | Detect rephrased attacks |
 | Files | Blob Storage | Azurite, or a folder | - |
 | Events | Service Bus | Redis Streams | - |
-| Gateway | API Management | Nginx | Token checks at the edge |
+| Gateway | API Management, then Nginx in the cluster | Nginx | Token checks at the edge, HTTPS |
 
 Services refuse to start with development sign-in when `ENVIRONMENT` is `staging` or `production`.
 
