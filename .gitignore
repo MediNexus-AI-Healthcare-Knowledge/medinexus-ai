@@ -1,0 +1,22 @@
+# Secrets and local settings
+.env
+!.env.example
+*.pem
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Local data
+data/
+.DS_Store

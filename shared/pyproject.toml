@@ -1,0 +1,25 @@
+[project]
+name = "medinexus-shared"
+version = "0.1.0"
+description = "Contracts and infrastructure code shared by the MediNexus AI services"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi",
+  "pydantic",
+  "pydantic-settings",
+  "sqlalchemy",
+  "alembic",
+  "httpx",
+  "pyjwt[crypto]",
+  "redis",
+  "prometheus-client",
+  "azure-identity",
+  "azure-servicebus",
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["medinexus_shared*"]

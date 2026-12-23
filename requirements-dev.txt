@@ -1,0 +1,12 @@
+# Everything needed to run the tests. Install with: pip install -r requirements-dev.txt
+-r services/identity-service/requirements.txt
+-r services/document-service/requirements.txt
+-r services/knowledge-service/requirements.txt
+-r services/workflow-service/requirements.txt
+-r services/audit-evaluation-service/requirements.txt
+-r services/agent-orchestration-service/requirements.txt
+-e ./shared
+pytest==9.2.0
+ruff==0.17.8
+fakeredis==2.42.0
+reportlab==5.2.0

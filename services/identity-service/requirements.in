@@ -1,0 +1,16 @@
+# Direct dependencies. Run scripts/lock.sh after a change.
+./shared
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+httpx==0.29.0
+prometheus-client==0.27.0
+pyjwt[crypto]==2.15.1
+redis==8.2.1
+azure-identity==1.27.1
+azure-servicebus==7.15.0
+sqlalchemy==2.1.10
+alembic==1.20.1
+psycopg[binary]==3.3.10
+cryptography==51.0.1

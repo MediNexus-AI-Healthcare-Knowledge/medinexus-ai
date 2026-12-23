@@ -1,0 +1,24 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "S", "RUF"]
+ignore = [
+  "B008",   # FastAPI declares dependencies as defaults
+  "RUF001", # Typographic characters in text are intended
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "medinexus_shared"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S"]
+"tests/**" = ["S"]
+"scripts/**" = ["S"]
+"**/migrations/**" = ["RUF012", "E501"]
+# Only fixed column names and placeholders are put in the SQL text. Values are always bound.
+"services/knowledge-service/app/adapters/local_index.py" = ["S608"]
+
+[tool.pytest.ini_options]
+addopts = "-q"

@@ -1,0 +1,135 @@
+# Local development. Open http://localhost:8080 after: docker compose up --build --detach --wait
+name: medinexus
+
+x-service: &service
+  restart: unless-stopped
+  # Lets a container reach Ollama on the host. Docker Desktop has this name already, Linux doesn't.
+  extra_hosts: ["host.docker.internal:host-gateway"]
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: medinexus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python scripts/init_env.py first}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD}
+      DOCUMENTS_DB_PASSWORD: ${DOCUMENTS_DB_PASSWORD}
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD}
+      WORKFLOW_DB_PASSWORD: ${WORKFLOW_DB_PASSWORD}
+      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infrastructure/docker/postgres-init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      # -h makes this wait for the real server, not the temporary one that runs the setup script.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres -d medinexus"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    restart: unless-stopped
+    # Newer Azure SDKs can use an API version that Azurite doesn't know yet.
+    command: azurite-blob --blobHost 0.0.0.0 --location /data --skipApiVersionCheck
+    volumes: ["azurite-data:/data"]
+
+  identity-service:
+    <<: *service
+    build: { context: ., dockerfile: services/identity-service/Dockerfile }
+    env_file: services/identity-service/.env
+    command:
+      ["sh", "-c", "alembic upgrade head && exec uvicorn --factory app.main:create_app --host 0.0.0.0 --port 8001"]
+    ports: ["127.0.0.1:8001:8001"]
+    volumes: ["identity-data:/service/data"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  document-service:
+    <<: *service
+    build: { context: ., dockerfile: services/document-service/Dockerfile }
+    env_file: services/document-service/.env
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn --factory app.main:create_app --host 0.0.0.0 --port 8004"]
+    ports: ["127.0.0.1:8004:8004"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      azurite: { condition: service_started }
+
+  knowledge-service:
+    <<: *service
+    build: { context: ., dockerfile: services/knowledge-service/Dockerfile }
+    env_file: services/knowledge-service/.env
+    ports: ["127.0.0.1:8003:8003"]
+    volumes: ["knowledge-data:/service/data"]
+    depends_on:
+      redis: { condition: service_healthy }
+
+  agent-orchestration-service:
+    <<: *service
+    build: { context: ., dockerfile: services/agent-orchestration-service/Dockerfile }
+    env_file: services/agent-orchestration-service/.env
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn --factory app.main:create_app --host 0.0.0.0 --port 8002"]
+    ports: ["127.0.0.1:8002:8002"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  workflow-service:
+    <<: *service
+    build: { context: ., dockerfile: services/workflow-service/Dockerfile }
+    env_file: services/workflow-service/.env
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn --factory app.main:create_app --host 0.0.0.0 --port 8005"]
+    ports: ["127.0.0.1:8005:8005"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  audit-evaluation-service:
+    <<: *service
+    build: { context: ., dockerfile: services/audit-evaluation-service/Dockerfile }
+    env_file: services/audit-evaluation-service/.env
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn --factory app.main:create_app --host 0.0.0.0 --port 8006"]
+    ports: ["127.0.0.1:8006:8006"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+
+  gateway:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    # Reachable from this computer only, because development sign-in has no passwords.
+    ports: ["127.0.0.1:8080:80"]
+    volumes: ["./infrastructure/docker/gateway.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on: [frontend]
+
+  # Loads the sample documents: docker compose run --rm seed
+  seed:
+    build: { context: ., dockerfile: services/document-service/Dockerfile }
+    profiles: [tools]
+    command: ["python", "/work/scripts/seed.py", "http://gateway"]
+    healthcheck: { disable: true }
+    volumes:
+      - ./scripts:/work/scripts:ro
+      - ./samples:/work/samples:ro
+
+volumes:
+  postgres-data:
+  redis-data:
+  azurite-data:
+  identity-data:
+  knowledge-data:

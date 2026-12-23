@@ -1,0 +1,176 @@
+import logging
+import time
+import uuid
+from collections.abc import Iterator
+from datetime import datetime
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from medinexus_shared.logging import mask_identifiers
+from medinexus_shared.messaging import EventBus
+from medinexus_shared.schemas import ApiError, Event, EventType
+from medinexus_shared.security import Principal
+from medinexus_shared.utilities.database import utcnow
+
+from .agents import AgentGraph
+from .agents.state import AgentState
+from .memory import HISTORY_LENGTH, ChatMemory
+from .models import Conversation, Message, MessageFeedback
+from .schemas import (
+    ChatRequest,
+    ChatResponse,
+    ConversationDetail,
+    ConversationOut,
+    FeedbackRequest,
+    MessageOut,
+    Outcome,
+    TraceStep,
+)
+
+logger = logging.getLogger(__name__)
+PRODUCER = "agent-orchestration-service"
+
+
+class ChatService:
+    def __init__(self, sessions: sessionmaker[Session], graph: AgentGraph, memory: ChatMemory, events: EventBus):
+        self._sessions = sessions
+        self._graph = graph
+        self._memory = memory
+        self._events = events
+
+    def prepare(self, request: ChatRequest, user: Principal) -> list[dict]:
+        """Everything that can refuse a request, done before a streamed response starts."""
+        self._memory.check_rate(user.id)
+        return self._history(request.conversation_id, user) if request.conversation_id else []
+
+    def answer(self, request: ChatRequest, history: list[dict], user: Principal) -> Iterator[TraceStep | ChatResponse]:
+        """Yields a step each time an agent finishes, and the saved answer last."""
+        started = time.perf_counter()
+        asked_at = utcnow()
+        state: AgentState = {}
+        for step, state in self._graph.run(request.question, history, user.token):  # noqa: B007
+            if step:
+                yield step
+        response = self._save(request, asked_at, state, user)
+        turns = [
+            {"role": "user", "content": request.question},
+            {"role": "assistant", "content": response.message.content},
+        ]
+        self._memory.replace(response.conversation_id, [*history, *turns])
+        self._publish(request.question, response, state, user, round((time.perf_counter() - started) * 1000))
+        yield response
+
+    def _history(self, conversation_id: uuid.UUID, user: Principal) -> list[dict]:
+        with self._sessions() as session:
+            self._own_conversation(session, conversation_id, user)
+            cached = self._memory.read(conversation_id)
+            if cached is not None:
+                return cached
+            query = (
+                select(Message)
+                .where(Message.conversation_id == conversation_id)
+                .order_by(Message.created_at.desc())
+                .limit(HISTORY_LENGTH)
+            )
+            return [{"role": m.role, "content": m.content} for m in reversed(session.scalars(query).all())]
+
+    def _save(self, request: ChatRequest, asked_at: datetime, state: AgentState, user: Principal) -> ChatResponse:
+        with self._sessions() as session:
+            if request.conversation_id:
+                conversation = self._own_conversation(session, request.conversation_id, user)
+            else:
+                title = request.question if len(request.question) <= 80 else request.question[:77] + "..."
+                conversation = Conversation(id=uuid.uuid4(), user_id=user.id, title=title)
+                session.add(conversation)
+                session.flush()
+            session.add(
+                Message(conversation_id=conversation.id, role="user", content=request.question, created_at=asked_at)
+            )
+            answer = Message(
+                id=uuid.uuid4(),
+                conversation_id=conversation.id,
+                role="assistant",
+                content=state["answer"],
+                created_at=utcnow(),
+                intent=state.get("intent"),
+                outcome=state["outcome"],
+                generated_by=self._graph.model_name if state["outcome"] == Outcome.ANSWERED else None,
+                citations=[c.model_dump(mode="json") for c in state.get("citations", [])],
+                notices=state.get("notices", []),
+                trace=[step.model_dump(mode="json") for step in state["trace"]],
+            )
+            session.add(answer)
+            conversation.updated_at = answer.created_at
+            session.commit()
+            return ChatResponse(conversation_id=conversation.id, message=MessageOut.model_validate(answer))
+
+    def _publish(self, question: str, response: ChatResponse, state: AgentState, user: Principal, elapsed: int) -> None:
+        message = response.message
+        payloads = {
+            EventType.CHAT_COMPLETED: {
+                "conversation_id": str(response.conversation_id),
+                "message_id": str(message.id),
+                "intent": message.intent,
+                "outcome": message.outcome,
+                "citation_count": len(message.citations or []),
+                "latency_ms": elapsed,
+            }
+        }
+        if message.outcome == Outcome.INSUFFICIENT_EVIDENCE:
+            payloads[EventType.KNOWLEDGE_GAP] = {
+                "message_id": str(message.id),
+                "question": mask_identifiers(question),
+                "reason": state["gap_reason"],
+            }
+        for event_type, payload in payloads.items():
+            try:
+                self._events.publish(Event(event_type=event_type, producer=PRODUCER, actor_id=user.id, payload=payload))
+            except Exception:
+                # The answer is saved. Losing it for the user because the bus is down would be worse.
+                logger.exception("event not published", extra={"event_type": event_type})
+
+    # Conversations and feedback
+
+    def list_conversations(self, user: Principal) -> list[ConversationOut]:
+        query = (
+            select(Conversation)
+            .where(Conversation.user_id == user.id)
+            .order_by(Conversation.updated_at.desc())
+            .limit(100)
+        )
+        with self._sessions() as session:
+            return [ConversationOut.model_validate(c) for c in session.scalars(query)]
+
+    def get_conversation(self, conversation_id: uuid.UUID, user: Principal) -> ConversationDetail:
+        with self._sessions() as session:
+            conversation = self._own_conversation(session, conversation_id, user)
+            query = select(Message).where(Message.conversation_id == conversation_id).order_by(Message.created_at)
+            return ConversationDetail(
+                id=conversation.id,
+                title=conversation.title,
+                updated_at=conversation.updated_at,
+                messages=[MessageOut.model_validate(m) for m in session.scalars(query)],
+            )
+
+    def save_feedback(self, message_id: uuid.UUID, body: FeedbackRequest, user: Principal) -> None:
+        with self._sessions() as session:
+            message = session.get(Message, message_id)
+            if message is None or message.role != "assistant":
+                raise ApiError(404, "message_not_found", "There is no such answer.")
+            self._own_conversation(session, message.conversation_id, user)
+            query = select(MessageFeedback).where(
+                MessageFeedback.message_id == message_id, MessageFeedback.user_id == user.id
+            )
+            feedback = session.scalar(query) or MessageFeedback(message_id=message_id, user_id=user.id)
+            feedback.rating = body.rating
+            feedback.comment = body.comment
+            session.add(feedback)
+            session.commit()
+
+    @staticmethod
+    def _own_conversation(session: Session, conversation_id: uuid.UUID, user: Principal) -> Conversation:
+        conversation = session.get(Conversation, conversation_id)
+        if conversation is None or conversation.user_id != user.id:
+            raise ApiError(404, "conversation_not_found", "There is no such conversation.")
+        return conversation
