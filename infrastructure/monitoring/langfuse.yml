@@ -1,0 +1,100 @@
+# Langfuse on this computer, so that no trace leaves it:
+#   docker compose -f docker-compose.yml -f infrastructure/monitoring/langfuse.yml up --build --detach --wait
+# It can be combined with infrastructure/monitoring/docker-compose.yml, and needs about 3 GB of memory.
+# Open http://localhost:3001 and sign in as admin@medinexus.example with LANGFUSE_ADMIN_PASSWORD from .env.
+
+x-observed: &observed
+  environment:
+    LANGFUSE_BASE_URL: http://langfuse:3000
+    LANGFUSE_PUBLIC_KEY: pk-lf-medinexus-local
+    LANGFUSE_SECRET_KEY: ${LANGFUSE_LOCAL_SECRET_KEY:?Run python scripts/init_env.py first}
+
+x-langfuse: &langfuse-environment
+  DATABASE_URL: postgresql://postgres:${LANGFUSE_DB_PASSWORD}@langfuse-db:5432/postgres
+  CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+  CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+  CLICKHOUSE_USER: langfuse
+  CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD}
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  REDIS_CONNECTION_STRING: redis://:${LANGFUSE_REDIS_PASSWORD}@langfuse-redis:6379
+  SALT: ${LANGFUSE_SALT}
+  NEXTAUTH_URL: http://localhost:3001
+  NEXTAUTH_SECRET: ${LANGFUSE_SIGN_IN_SECRET}
+  TELEMETRY_ENABLED: "false"
+  HOSTNAME: 0.0.0.0
+  # Langfuse keeps incoming events in Azure Blob Storage, for which the project already has a stand-in.
+  # The key is the public default of that stand-in, not a secret.
+  LANGFUSE_USE_AZURE_BLOB: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://azurite:10000/devstoreaccount1
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: devstoreaccount1
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==
+  LANGFUSE_INIT_ORG_ID: medinexus
+  LANGFUSE_INIT_ORG_NAME: MediNexus AI
+  LANGFUSE_INIT_PROJECT_ID: medinexus
+  LANGFUSE_INIT_PROJECT_NAME: MediNexus AI
+  LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-medinexus-local
+  LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_LOCAL_SECRET_KEY}
+  LANGFUSE_INIT_USER_EMAIL: admin@medinexus.example
+  LANGFUSE_INIT_USER_NAME: Local administrator
+  LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD}
+
+services:
+  agent-orchestration-service: *observed
+  audit-evaluation-service: *observed
+
+  langfuse:
+    image: langfuse/langfuse:3
+    restart: unless-stopped
+    environment: *langfuse-environment
+    ports: ["127.0.0.1:3001:3000"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/public/health"]
+      interval: 5s
+      retries: 40
+    depends_on: &langfuse-needs
+      langfuse-db: { condition: service_healthy }
+      langfuse-clickhouse: { condition: service_healthy }
+      langfuse-redis: { condition: service_healthy }
+      azurite: { condition: service_started }
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:3
+    restart: unless-stopped
+    environment: *langfuse-environment
+    depends_on: *langfuse-needs
+
+  langfuse-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_PASSWORD: "${LANGFUSE_DB_PASSWORD}" }
+    volumes: ["langfuse-db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres"]
+      interval: 3s
+      retries: 20
+
+  langfuse-clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD}
+    volumes: ["langfuse-clickhouse-data:/var/lib/clickhouse"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping"]
+      interval: 3s
+      retries: 40
+
+  langfuse-redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${LANGFUSE_REDIS_PASSWORD}", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${LANGFUSE_REDIS_PASSWORD}", "ping"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  langfuse-db-data:
+  langfuse-clickhouse-data:
