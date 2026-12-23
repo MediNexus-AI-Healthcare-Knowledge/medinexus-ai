@@ -54,24 +54,43 @@ The computer must be able to reach `eutils.ncbi.nlm.nih.gov`.
 
 ## Use Azure
 
-Create the resources listed in [ARCHITECTURE.md](ARCHITECTURE.md). You can switch one service at a time. Sign in with a
-managed identity where possible, and leave the key settings empty. From your own computer, use keys, because the
-containers have no identity.
+All your Azure values go in one file, `azure.env`, in the project folder. It has an empty place for every value, with a
+comment that says where to find it in the portal.
 
-| Resource | Service | Settings |
+1. If the file isn't there, run `python scripts/check_azure.py`. The first run creates it.
+2. Open it, for example with `notepad azure.env`. Fill in the services you have, and save. The others keep their local
+   stand-ins.
+3. Check the connections:
+
+   ```bash
+   python scripts/check_azure.py
+   ```
+
+   It makes one small request to each service, and prints `ok`, or what to correct. It never prints a key.
+4. Start the application again: `python scripts/run_local.py`, which also does step 3, or with Docker
+   `docker compose up --build --detach --wait`.
+
+| Service | What it is used for | What the check does in Azure |
 |---|---|---|
-| Azure AI Foundry, GPT deployment | agent-orchestration | `LLM_PROVIDER=azure`, `LLM_BASE_URL=https://<resource>.openai.azure.com/openai/v1/`, `LLM_MODEL=<deployment>`, `LLM_API_KEY` |
-| Azure AI Foundry, embedding deployment | knowledge | `EMBEDDING_PROVIDER=azure`, `EMBEDDING_BASE_URL` as above, `EMBEDDING_MODEL=<deployment>`, `EMBEDDING_API_KEY` |
-| Azure AI Search | knowledge | `SEARCH_PROVIDER=azure`, `SEARCH_ENDPOINT=https://<name>.search.windows.net`, `SEARCH_API_KEY` |
-| Document Intelligence | document | `EXTRACTION_PROVIDER=azure`, `DOCUMENT_INTELLIGENCE_ENDPOINT`, `DOCUMENT_INTELLIGENCE_KEY` |
-| Content Safety | agent-orchestration | `CONTENT_SAFETY_PROVIDER=azure`, `CONTENT_SAFETY_ENDPOINT`, `CONTENT_SAFETY_KEY` |
-| Storage account | document | `STORAGE_ACCOUNT_URL`, and an empty `STORAGE_CONNECTION_STRING`. Needs an identity |
-| Service Bus | all except identity | `EVENT_BUS=servicebus`, `SERVICEBUS_NAMESPACE=<name>.servicebus.windows.net`. Needs an identity |
+| AI models | Written answers, and search by meaning | One short question and one short text. Costs very little |
+| AI Search | The search index | Creates the index `medinexus-connection-check` and removes it. The semantic ranker must be on |
+| Document Intelligence | Reading scanned PDFs | Reads one sample file of one or two pages |
+| Content Safety | Refusing harmful questions and prompt injection | Screens one harmless question |
+| Storage account | The uploaded files | Creates the container `documents` and writes `connection-check.txt` |
+| Service Bus | Events between the services | Creates the topics and subscriptions that are missing. Standard tier or higher |
 
-The knowledge service creates its search index. After changing the search or embedding provider, reprocess every
-document, or start with empty data. The storage container, Service Bus topics and subscriptions must exist already.
+When everything is right, the command writes the values to the services' `.env` files, which Docker reads. If you empty a
+service's values again, the command switches it back. An Ollama setup isn't touched while the AI values are empty.
 
-**None of these has been tested against real Azure resources yet.** Never put a key in `.env.example` or in Git.
+A change of storage, search or embedding model starts with empty data without Docker. With Docker, upload the documents
+again, or start empty with `docker compose down --volumes`. With and without Docker use different search indexes.
+
+**Tested with stand-in servers, Azurite and Microsoft's Service Bus emulator, not with real Azure resources yet.**
+
+PostgreSQL, Redis, Entra ID and Key Vault are not in this file. They aren't needed on your computer, and are set when the
+application is deployed. There, services sign in with managed identities instead of keys. See [DEPLOYMENT.md](DEPLOYMENT.md).
+
+`azure.env` and every `.env` are on Git's ignore list. Never put a key in a file that ends in `.example`.
 
 ## Entra ID
 

@@ -20,6 +20,7 @@ from pathlib import Path
 
 import httpx
 import uvicorn
+from check_azure import apply, check_all, complete, read_values, settings_for
 from fakeredis import TcpFakeServer
 from starlette.applications import Starlette
 from starlette.background import BackgroundTask
@@ -33,6 +34,7 @@ DIST = ROOT / "frontend" / "dist"
 GATEWAY_PORT = 8080
 REDIS_PORT = 6390
 PAYER_PORT = 8010
+SEARCH_INDEX = "medinexus-run-local"
 PORTS = {
     "identity-service": 8001,
     "agent-orchestration-service": 8002,
@@ -58,6 +60,18 @@ ROUTES = {
     "evaluations": "audit-evaluation-service",
 }
 
+DELETE_INDEX = """
+import sys
+from azure.core.credentials import AzureKeyCredential
+from azure.search.documents.indexes import SearchIndexClient
+from app.config import Settings
+settings = Settings()
+credential = AzureKeyCredential(settings.search_api_key.get_secret_value())
+client = SearchIndexClient(settings.search_endpoint, credential)
+if sys.argv[1] in list(client.list_index_names()):
+    client.delete_index(sys.argv[1])
+"""
+
 # Creates the tables, then starts the service.
 START = """
 import sys
@@ -71,7 +85,7 @@ uvicorn.run(app, host="127.0.0.1", port=int(sys.argv[1]), log_config=None)
 """
 
 
-def environment(service: str, secret: str) -> dict[str, str]:
+def environment(service: str, secret: str, azure: dict[str, dict[str, str]]) -> dict[str, str]:
     """These win over the service's .env file, whose addresses only exist inside Docker."""
     folder = DATA / service
     folder.mkdir(parents=True, exist_ok=True)
@@ -96,7 +110,21 @@ def environment(service: str, secret: str) -> dict[str, str]:
         "STORAGE_PROVIDER": "folder",
         "STORAGE_FOLDER": str(folder / "files"),
         "LOCAL_INDEX_PATH": str(folder / "index.db"),
+        # Not the index that Docker uses, because the two have different documents.
+        "SEARCH_INDEX_NAME": SEARCH_INDEX,
+        **azure.get(service, {}),
     }
+
+
+def azure_settings() -> dict[str, dict[str, str]]:
+    """The settings of each service for the Azure services in azure.env."""
+    values = read_values()
+    if any(values.values()):
+        print("Checking the Azure services in azure.env")
+        if not check_all(values):
+            raise SystemExit("Correct azure.env, or empty the values of a service to use its local stand-in.")
+    apply(values)
+    return {service: settings_for(service, complete(values), values) for service in PORTS}
 
 
 def service_for(path: str) -> str | None:
@@ -145,15 +173,32 @@ def fingerprint(files: Iterable[Path]) -> str:
     return digest.hexdigest()
 
 
-def set_aside_old_data() -> None:
-    """The tables are created from the models, not by migrations, so data from other models can't be used."""
+def set_aside_old_data(azure: dict[str, dict[str, str]]) -> None:
+    """Starts empty when the earlier data can't be used any more.
+
+    The tables are created from the models, not by migrations. And documents are lost to the application when their
+    files or search index are moved to Azure, or back.
+    """
     marker = DATA / "models.sha256"
     current = fingerprint(ROOT.glob("services/*/app/models.py"))
+    settings = azure["knowledge-service"] | azure["document-service"]
+    settings["STORAGE_ACCOUNT"] = settings.get("STORAGE_CONNECTION_STRING", "").partition("AccountKey=")[0]
+    places = [settings.get(name) for name in ("EMBEDDING_MODEL", "SEARCH_ENDPOINT", "STORAGE_ACCOUNT")]
+    if any(places):
+        current += hashlib.sha256(repr(places).encode()).hexdigest()
     if DATA.exists() and (not marker.exists() or marker.read_text(encoding="utf-8") != current):
         kept = DATA.with_name(f"local-{time.strftime('%Y%m%d-%H%M%S')}")
         DATA.rename(kept)
-        print(f"The database structure changed. Starting empty. The earlier data is in {kept}")
+        print(f"The database structure or the Azure services changed. Starting empty. The earlier data is in {kept}")
         print("Load the samples again with: python scripts/seed.py")
+    if not DATA.exists() and "SEARCH_ENDPOINT" in azure["knowledge-service"]:
+        # The index still holds the documents of the earlier data. Only this script uses this index.
+        subprocess.run(
+            [sys.executable, "-c", DELETE_INDEX, SEARCH_INDEX],
+            cwd=ROOT / "services" / "knowledge-service",
+            env={**os.environ, "PYTHONPATH": ".", **azure["knowledge-service"]},
+            check=True,
+        )
     DATA.mkdir(parents=True, exist_ok=True)
     marker.write_text(current, encoding="utf-8")
 
@@ -190,15 +235,16 @@ def wait_until_ready(processes: dict[str, subprocess.Popen]) -> None:
 
 
 def main() -> None:
+    azure = azure_settings()
     build_frontend()
-    set_aside_old_data()
+    set_aside_old_data(azure)
     redis = TcpFakeServer(("127.0.0.1", REDIS_PORT))
     threading.Thread(target=redis.serve_forever, daemon=True).start()
     secret = secrets.token_urlsafe(24)
     processes: dict[str, subprocess.Popen] = {}
     try:
         for name, port in PORTS.items():
-            settings = environment(name, secret)
+            settings = environment(name, secret, azure)
             with (DATA / name / "service.log").open("w", encoding="utf-8") as log:
                 processes[name] = subprocess.Popen(
                     [sys.executable, "-c", START, str(port)],
@@ -210,7 +256,7 @@ def main() -> None:
         processes["mock-payer"] = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "--factory", "app.mock_payer:create_app", "--port", str(PAYER_PORT)],
             cwd=ROOT / "services" / "workflow-service",
-            env=environment("workflow-service", secret),
+            env=environment("workflow-service", secret, azure),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )

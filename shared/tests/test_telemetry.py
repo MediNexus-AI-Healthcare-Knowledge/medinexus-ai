@@ -98,6 +98,7 @@ def test_key_vault_fills_missing_secrets_only(monkeypatch):
     assert asked == {
         "service_client_secret": "test-service-service-client-secret",
         "langfuse_secret_key": "test-service-langfuse-secret-key",
+        "servicebus_connection_string": "test-service-servicebus-connection-string",
     }
 
 

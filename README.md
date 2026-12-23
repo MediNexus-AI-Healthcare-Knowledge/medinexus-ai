@@ -66,7 +66,7 @@ python scripts/seed.py
 ```
 
 This uses SQLite files and an in-memory Redis in place of the real servers. The services are the same. It passes the same
-end-to-end tests, on Linux. It has not been tried on Windows yet.
+end-to-end tests, and has been tried on Windows.
 
 ### Update from an earlier version
 
@@ -82,7 +82,8 @@ Press Ctrl+C for the version without Docker. For Docker, run `docker compose dow
 ## The default answers come from quotes, not from an AI model
 
 Without a language model configured, the assistant quotes the best matching sentences and labels its answers that way. It
-matches words, not meaning. To use a real model, see [docs/ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md).
+matches words, not meaning. To use Azure, fill in `azure.env` and run `python scripts/check_azure.py`. For that and for
+Ollama, see [docs/ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md).
 
 ## Folders
 

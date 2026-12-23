@@ -67,7 +67,7 @@ The diagram and the written instructions differ slightly on document processing.
 
 3. **Prometheus reads metrics from the services themselves.** The diagram draws them through OpenTelemetry. Reading each
    service's `/metrics` directly lets Prometheus also see when a service is down, and needs no second copy of the
-   metrics. Traces do go through the OpenTelemetry collector.
+   metrics. Traces do go through the OpenTelemetry collector. **Decided on 2026-12-23**, after the project owner left the choice open.
 
 None of them adds a service or a database connection.
 

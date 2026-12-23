@@ -27,6 +27,8 @@ class BaseServiceSettings(BaseSettings):
     event_bus: Literal["redis", "servicebus", "memory"] = "redis"
     redis_url: SecretStr = SecretStr("redis://localhost:6379/0")
     servicebus_namespace: str | None = None
+    # Only for development. When deployed, the namespace and a managed identity are used.
+    servicebus_connection_string: SecretStr | None = None
 
     # Azure Key Vault. Empty means that secrets come from the environment.
     key_vault_url: str | None = None

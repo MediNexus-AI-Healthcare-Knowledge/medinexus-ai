@@ -1,5 +1,8 @@
 # Secrets and local settings
 .env
+*.env
+azure.env*
+!azure.env.example
 !.env.example
 *.pem
 

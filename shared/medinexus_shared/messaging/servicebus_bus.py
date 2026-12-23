@@ -1,9 +1,10 @@
 """Azure Service Bus adapter: one topic per event type, one subscription per consuming service.
 
-The topics and subscriptions are infrastructure and must exist already. Set the maximum delivery
-count of each subscription to 5 to match the local adapter.
+The topics and subscriptions are infrastructure and must exist already. infrastructure/azure creates them when the
+application is deployed, and scripts/check_azure.py for development.
 """
 
+import contextlib
 import logging
 import threading
 
@@ -16,10 +17,38 @@ from .bus import Handler, handle, with_context
 
 logger = logging.getLogger(__name__)
 
+# Who receives which event. infrastructure/azure/modules/data.bicep holds the same list.
+AUDIT = "audit-evaluation-service"
+SUBSCRIPTIONS = {
+    EventType.DOCUMENT_UPLOADED: ("document-service", AUDIT),
+    EventType.DOCUMENT_PROCESSED: ("knowledge-service", AUDIT),
+    EventType.APPROVAL_REQUESTED: ("document-service", AUDIT),
+    EventType.APPROVAL_DECIDED: ("document-service", "agent-orchestration-service", AUDIT),
+    EventType.CHAT_COMPLETED: (AUDIT,),
+    EventType.KNOWLEDGE_GAP: (AUDIT,),
+}
+
+
+def create_missing_topics(connection_string: str) -> None:
+    from azure.core.exceptions import ResourceExistsError
+    from azure.servicebus.management import ServiceBusAdministrationClient
+
+    with ServiceBusAdministrationClient.from_connection_string(connection_string) as client:
+        for event_type, subscriptions in SUBSCRIPTIONS.items():
+            with contextlib.suppress(ResourceExistsError):
+                client.create_topic(event_type.value)
+            for name in subscriptions:
+                with contextlib.suppress(ResourceExistsError):
+                    # Five attempts, as with the local bus.
+                    client.create_subscription(event_type.value, name, max_delivery_count=5)
+
 
 class ServiceBusEventBus:
-    def __init__(self, namespace: str, subscription: str):
-        self._client = ServiceBusClient(namespace, DefaultAzureCredential())
+    def __init__(self, namespace: str | None, subscription: str, connection_string: str | None = None):
+        if connection_string:
+            self._client = ServiceBusClient.from_connection_string(connection_string)
+        else:
+            self._client = ServiceBusClient(namespace, DefaultAzureCredential())
         self._subscription = subscription
         self._handlers: dict[EventType, Handler] = {}
         self._threads: list[threading.Thread] = []

@@ -26,8 +26,8 @@ Updated 2026-12-23. This is the record of what is done and what is pending.
 
 ## Next
 
-1. Push to the GitHub repository, and correct what the first run of the workflows shows. It also tests Windows.
-2. Run every adapter against real Azure resources, one service at a time. This completes M2.
+1. Push to the GitHub repository, and correct what the first run of the workflows shows.
+2. Run every adapter against real Azure resources, with `azure.env` and `scripts/check_azure.py`. This completes M2.
 3. Deploy staging, then production, as described in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 Every phase must keep working both with Docker and without it (`scripts/run_local.py`).
@@ -37,7 +37,7 @@ Every phase must keep working both with Docker and without it (`scripts/run_loca
 | What | Why |
 |---|---|
 | A GitHub repository | To push the code and, later, run CI/CD |
-| Which Azure resources exist, by type and region | To test the Azure adapters |
+| The values in `azure.env` | To test the Azure adapters |
 
 ## Known gaps to come back to
 

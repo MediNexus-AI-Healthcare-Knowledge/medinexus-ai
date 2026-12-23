@@ -8,9 +8,11 @@ def build_event_bus(settings: BaseServiceSettings, subscription: str) -> EventBu
     if settings.event_bus == "servicebus":
         from .servicebus_bus import ServiceBusEventBus
 
-        if not settings.servicebus_namespace:
-            raise ValueError("SERVICEBUS_NAMESPACE is required when EVENT_BUS=servicebus")
-        return ServiceBusEventBus(settings.servicebus_namespace, subscription)
+        key = settings.servicebus_connection_string
+        if not key and not settings.servicebus_namespace:
+            raise ValueError("EVENT_BUS=servicebus needs SERVICEBUS_NAMESPACE or SERVICEBUS_CONNECTION_STRING")
+        connection_string = key.get_secret_value() if key else None
+        return ServiceBusEventBus(settings.servicebus_namespace, subscription, connection_string)
 
     import redis
 

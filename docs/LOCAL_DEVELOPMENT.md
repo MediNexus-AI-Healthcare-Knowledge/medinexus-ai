@@ -59,10 +59,11 @@ isn't published, so add `ports: ["127.0.0.1:5432:5432"]` to it while you do this
 ## Running without Docker
 
 `python scripts/run_local.py` keeps its data and one log per service in `data/local/`. Delete that folder to start again.
-This mode creates tables directly and doesn't run migrations, so after a change to a database model it renames the folder
+This mode creates tables directly and doesn't run migrations, so after a change to a database model, or of an Azure service that holds data, it renames the folder
 and starts empty. It rebuilds the frontend when its source files changed. Events that are still waiting are lost when it stops. If a document stays unfinished, use the reprocess endpoint.
 
-Language model settings are still read from each service's `.env`. Without Docker, Ollama's address is
+Azure services come from `azure.env`, see [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md). Other language model settings are
+still read from each service's `.env`. Without Docker, Ollama's address is
 `http://localhost:11434/v1`.
 
 ## If something goes wrong

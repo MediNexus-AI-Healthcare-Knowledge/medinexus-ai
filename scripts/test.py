@@ -22,7 +22,7 @@ def run(folder: Path) -> tuple[str, int, str]:
 
 
 def main() -> int:
-    folders = [ROOT / "shared", *sorted((ROOT / "services").iterdir())]
+    folders = [ROOT / "scripts", ROOT / "shared", *sorted((ROOT / "services").iterdir())]
     wanted = set(sys.argv[1:])
     folders = [f for f in folders if not wanted or f.name in wanted]
     failed = False

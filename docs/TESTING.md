@@ -2,7 +2,7 @@
 
 | Kind | Command | Needs |
 |---|---|---|
-| Unit tests, all services | `python scripts/test.py` | `requirements-dev.txt` installed |
+| Unit tests, all services and `azure.env` | `python scripts/test.py` | `requirements-dev.txt` installed |
 | Unit tests, one service | `python scripts/test.py knowledge-service` | The same |
 | Frontend | `npm test` and `npm run build` in `frontend/` | `npm install` |
 | End to end | `pytest tests/e2e` | The application running |
@@ -38,10 +38,11 @@ containers, or the version without Docker. They add documents called "E2E visiti
 
 ## What they don't cover
 
-- **Azure.** Request building for AI Search, Content Safety and the model API is tested with stand-ins. Document
-  Intelligence, Service Bus, Key Vault, a real Entra ID tenant and managed identity have not been tried. All need a run against real resources.
+- **Azure.** The end-to-end tests also pass with stand-in servers for AI Search, embeddings, Document Intelligence and
+  Content Safety, with Azurite, and with Microsoft's Service Bus emulator. Key Vault, a real Entra ID tenant and managed
+  identity have not been tried. All need a run against real resources.
 - **PubMed itself.** The tests use a stand-in. The live service was checked by hand on 2026-12-23.
-- **Windows.** All tests ran on Linux. With Docker Desktop, the way logs reach Logstash is the part most likely to need a
+- **Windows.** The application was tried on Windows without Docker on 2026-12-23. The tests ran on Linux only. With Docker Desktop, the way logs reach Logstash is the part most likely to need a
   change.
 - **Answer quality with a real language model.** The scores so far are for quoted answers, without a judge.
 - **Load.** No performance tests exist yet.
